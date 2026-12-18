@@ -27,13 +27,22 @@ await step('Sounding the seabed',.58);
 makeBed();
 const life=createLife({parent,camera,ground,leaks,cars:colonies,rand});
 await step('Bringing lamps online',.78);
-let yaw=0,pitch=0,roll=0,lookYaw=0,lookPitch=0,inside=0,exposure=0,time=0,nextUI=0,pulse=-1,lastAction=0,piloted=false,hud=true,enabled=false,level=1,frames=0,elapsed=0,showTime=0,lamp=2,auto=false,slow=false,holding=false;
+let yaw=0,pitch=0,roll=0,lookYaw=0,lookPitch=0,inside=0,exposure=0,time=0,nextUI=0,pulse=-1,piloted=false,hud=true,enabled=false,level=1,frames=0,elapsed=0,showTime=0,lamp=2,auto=false,slow=false,holding=false;
 let target=null,markers=[],keys={},lastX=0,lastY=0,touchId=-1;
 const menu=$('log'),locked=()=>document.pointerLockElement===canvas;
+const guide=$('pilot');
+const keycaps=Array.from(guide.querySelectorAll('[data-key]'),cap=>[cap,cap.dataset.key.split(' ')]);
+new ResizeObserver(()=>document.documentElement.style.setProperty('--bar',guide.offsetHeight+'px')).observe(guide);
+function updateGuide(){
+ const steering=locked()||auto;
+ $('lookMode').textContent=steering?'Mouse look':matchMedia('(pointer:coarse)').matches?'Drag to look':'Click to look';
+ $('escMode').textContent=menu.open?'Resume':steering?'Release':'Pause';
+ for(const [cap,codes] of keycaps)cap.classList.toggle('pressed',codes.some(code=>keys[code]));
+}
 const notify=(title,text='',sec=3.3)=>{$('notice').innerHTML='<em>'+title+'</em>'+text;$('notice').style.opacity=1;showTime=time+sec};
 function go(from,to,first=false){
  pos.set(...from);v.set(0,0,0);dir.set(...to).sub(pos).normalize();roll=first?.087:0;
- lookPitch=pitch=Math.asin(dir.y);lookYaw=yaw=Math.atan2(-dir.x,-dir.z);inside=zone(pos)[2];pulse=-1;markers=[];$('markers').replaceChildren();keys={};target=null;
+ lookPitch=pitch=Math.asin(dir.y);lookYaw=yaw=Math.atan2(-dir.x,-dir.z);inside=zone(pos)[2];pulse=-1;markers=[];$('markers').replaceChildren();keys={};target=null;updateGuide();
  nextUI=0;if(!first){$('shade').style.transition='none';$('shade').style.opacity=1;requestAnimationFrame(()=>requestAnimationFrame(()=>{$('shade').style.transition='opacity .52s';$('shade').style.opacity=0}));cue('jump');closeLog();notify(zone(pos)[1],'',1.72)}
 }
 go(...start,true);
@@ -71,9 +80,9 @@ function openLog(){
  }
  $('catalogue').textContent=data.cars.length+' / '+models.length+' vehicle types scanned';
  $('inventory').innerHTML=models.map((m,i)=>'<div class="'+(data.cars.includes(i)?'seen':'')+'">'+(data.cars.includes(i)?'✓ ':'')+m.name+(m.representative?' *':'')+'<span>'+m.count+'</span></div>').join('');
- tab('chart');menu.showModal()
+ tab('chart');menu.showModal();updateGuide()
 }
-function closeLog(){if(menu.open)menu.close();$('hud').style.opacity=hud?1:0;canvas.focus();lastAction=time;then=performance.now()}
+function closeLog(){if(menu.open)menu.close();$('hud').style.opacity=hud?1:0;canvas.focus();updateGuide();then=performance.now()}
 menu.oncancel=e=>{e.preventDefault();closeLog()};
 $('open').onclick=openLog;$('resume').onclick=closeLog;$('home').onclick=()=>go(...start);$('entry').onclick=()=>go([17,16.22,102.2],[9.2,16.22,93]);
 menu.addEventListener('click',e=>{if(e.target===menu)closeLog()});
@@ -151,12 +160,12 @@ function act(){
  }
  save()
 }
-function begin(){piloted=true;if(!lastAction)lastAction=time;if(!slow&&!enabled){setAudio(true);slow=true}}
+function begin(){piloted=true;if(!slow&&!enabled){setAudio(true);slow=true}}
 function press(k){
  if(k==='KeyM'){menu.open?closeLog():openLog();return}
  if(menu.open)return;
  if(k==='KeyN'){slow=true;setAudio(!enabled);return}
- if(k==='Escape'){if(!locked())openLog();return}
+ if(k==='Escape'){if(!locked()){if(auto)auto=false;else openLog()}return}
  begin();keys[k]=true;
  if(k==='Space')act();
  if(k==='KeyR')ping();
@@ -167,11 +176,12 @@ function press(k){
 addEventListener('keydown',e=>{
  if(e.ctrlKey||e.altKey||e.metaKey)return;
  if(menu.open&&e.code!=='KeyM')return;
+ if(e.code==='Space'&&e.target instanceof HTMLButtonElement)return;
  if(['Space','ArrowDown','ArrowUp','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
- if(!e.repeat)press(e.code)
+ if(!e.repeat){press(e.code);updateGuide()}
 });
-addEventListener('keyup',e=>delete keys[e.code]);
-addEventListener('blur',()=>{keys={};holding=false;auto=false;stick.x=stick.y=0});
+addEventListener('keyup',e=>{delete keys[e.code];updateGuide()});
+addEventListener('blur',()=>{keys={};holding=false;auto=false;stick.x=stick.y=0;updateGuide()});
 function look(dx,dy,scale=1){
  const k=+.00255*$('sense').value*scale;
  lookYaw-=clamp(dx,-200,200)*k;lookPitch=clamp(lookPitch-clamp(dy,-200,200)*k,-1.558,1.558)
@@ -180,11 +190,11 @@ canvas.addEventListener('pointerdown',e=>{
  if(menu.open||e.button!==0)return;
  begin();canvas.focus();holding=true;lastX=e.clientX;lastY=e.clientY;
  if(e.pointerType==='touch'){canvas.setPointerCapture(e.pointerId);touchId=e.pointerId;return}
- auto=true;
+ auto=true;updateGuide();
  if(!locked())try{canvas.requestPointerLock()?.catch(()=>{})}catch{}
 });
 addEventListener('pointerup',e=>{if(e.pointerId===touchId)touchId=-1;holding=false});
-addEventListener('pointerlockchange',()=>{auto=locked();if(!auto)lastAction=time});
+addEventListener('pointerlockchange',()=>{auto=locked();updateGuide()});
 document.addEventListener('mousemove',e=>{if(menu.open)return;if(locked()||auto&&e.target===canvas||holding&&touchId<0){look(e.movementX,e.movementY)}});
 canvas.addEventListener('pointermove',e=>{if(e.pointerId===touchId){look(e.clientX-lastX,e.clientY-lastY,2);lastX=e.clientX;lastY=e.clientY}});
 const padMove=e=>{const b=$('pad').getBoundingClientRect();let x=e.clientX-b.left-b.width/2,y=e.clientY-b.top-b.height/2;let d=Math.max(30,Math.hypot(x,y));stick.x=x/d;stick.y=-y/d;$('pad').firstElementChild.style.transform='translate('+stick.x*28+'px,'+(-stick.y*28)+'px)'};
@@ -192,8 +202,8 @@ $('pad').onpointerdown=e=>{begin();$('pad').setPointerCapture(e.pointerId);padMo
 $('pad').onpointermove=e=>{if($('pad').hasPointerCapture(e.pointerId))padMove(e)};
 $('pad').onlostpointercapture=()=>{stick.x=stick.y=0;$('pad').firstElementChild.style.transform=''};
 for(let b of document.querySelectorAll('[data-code]')){
- b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);press(b.dataset.code)};
- b.onlostpointercapture=()=>{delete keys[b.dataset.code]}
+ b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);press(b.dataset.code);updateGuide()};
+ b.onlostpointercapture=()=>{delete keys[b.dataset.code];updateGuide()}
 }
 let then=performance.now();
 const held=k=>keys[k]?1:0;
@@ -225,7 +235,6 @@ function fly(dt){
  if(time>=nextUI){
   instruments(pos,yaw,v,exposure,time,pulse,current);showTarget();drawMarkers();
   if(time>showTime)$('notice').style.opacity=0;
-  $('pilot').classList.toggle('faded',piloted&&time>lastAction+5||locked());
   nextUI=time+.068
  }
  view.draw(time,inside,exposure,lamp,pulse)

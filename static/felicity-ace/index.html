@@ -4,7 +4,7 @@
 <title>Felicity Ace · Abyssal Survey</title>
 <meta name="theme-color" content="#081923">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%230d2831'/%3E%3Cpath fill='none' stroke='%23b5ebd6' stroke-width='2' d='M4 13 Q10 9 16 13 T28 13 M4 19 Q10 15 16 19 T28 19'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css"></head>
+<link rel="stylesheet" href="style.css?v=2"></head>
 <body>
 <canvas id="ocean" tabindex="0" aria-label="Felicity Ace 3D dive. Click for mouse look, WASD to move, E to rise, Q to dive, Space to open or scan, M for map."></canvas>
 <section id="hud">
@@ -21,12 +21,33 @@
  <div id="prompts"><div id="target"></div><div id="hint"></div></div>
  <div id="notice" role="status"></div>
  <div id="sector"><div class="meta" id="zone">Exterior</div><div id="place">Stern quarter</div></div>
- <div id="pilot"><span><kbd class="mouse"><svg viewBox="0 0 20 24"><rect x="3.5" y="2" width="13" height="20" rx="6.5"/><path d="M10 6v4"/></svg></kbd>Click to look</span><span><kbd>WASD</kbd> Thrust</span><span><kbd>Q E</kbd> Dive / rise</span><span><kbd>Space</kbd> Open / scan</span><span><kbd>R</kbd> Sonar</span></div>
  <div id="sonar"><canvas id="scope" width="330" height="330"></canvas><div><b id="found">00</b> / <span id="total">08</span> surveys</div></div>
  <div id="touch"><div id="pad"><div></div></div><div class="touchkeys"><button data-code="KeyE">Rise</button><button data-code="KeyQ">Dive</button><button data-code="Space">Act</button><button data-code="KeyR">Ping</button></div></div>
  <div id="markers"></div>
 </section>
 <div id="shade"></div>
+<footer id="pilot" aria-label="Submarine controls">
+ <div class="bindings">
+  <span><kbd class="mouse" aria-label="Mouse"><svg viewBox="0 0 20 24" aria-hidden="true"><rect x="3.5" y="2" width="13" height="20" rx="6.5"/><path d="M10 6v4"/></svg></kbd><span id="lookMode">Click to look</span></span>
+  <span><kbd data-key="KeyW">W</kbd><kbd data-key="KeyA">A</kbd><kbd data-key="KeyS">S</kbd><kbd data-key="KeyD">D</kbd>Move</span>
+  <span><kbd data-key="KeyQ">Q</kbd><kbd data-key="KeyE">E</kbd>Dive / rise</span>
+ </div>
+ <div class="bindings">
+  <span><kbd data-key="ShiftLeft ShiftRight">Shift</kbd>Boost</span>
+  <span><kbd data-key="KeyX">X</kbd>Brake</span>
+  <span><kbd data-key="Space">Space</kbd>Open / scan</span>
+ </div>
+ <div class="bindings">
+  <span><kbd data-key="KeyR">R</kbd>Sonar</span>
+  <span><kbd data-key="KeyL">L</kbd>Lights</span>
+  <span><kbd data-key="KeyH">H</kbd>Return to stern</span>
+ </div>
+ <div class="bindings">
+  <span><kbd data-key="KeyI">I</kbd>HUD</span>
+  <span><kbd data-key="KeyM">M</kbd>Map / log</span>
+  <span><kbd>Esc</kbd><span id="escMode">Pause</span></span>
+ </div>
+</footer>
 <div id="boot"><div><h1>Felicity Ace</h1><div class="eyebrow" id="status">Calibrating dive instruments</div><progress id="load" max="1"></progress></div></div>
 <dialog id="log">
  <div class="wrap"><div class="head"><div><div class="meta">Felicity Ace &nbsp; / &nbsp; Dive paused</div><h2>Dive log</h2></div><button id="resume">Resume <kbd>Esc</kbd></button></div>
@@ -56,5 +77,5 @@
  </article>
  </div></div>
 </dialog>
-<script type="module">import('./main.js').catch(e=>{console.error(e);document.querySelector('#status').textContent='Dive unavailable · '+e.message;document.querySelector('#load').hidden=true})</script>
+<script type="module">import('./main.js?v=2').catch(e=>{console.error(e);document.querySelector('#status').textContent='Dive unavailable · '+e.message;document.querySelector('#load').hidden=true})</script>
 </body></html>
