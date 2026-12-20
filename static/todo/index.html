@@ -139,6 +139,88 @@ ul { list-style: none; margin: 0; padding: 0; }
 #login .go { height: 48px; border-radius: 10px; background: var(--accent); color: var(--on-accent); font-weight: 600; }
 #login .err { color: var(--warn); min-height: 20px; font-size: 15px; }
 .sr { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+
+/* ---------- Motion and responsive layout ---------- */
+:root { --maxw: 680px; --pad: clamp(14px, 4.5vw, 32px); --ease: cubic-bezier(.2,.8,.2,1); }
+html { scroll-behavior: smooth; }
+body { touch-action: manipulation; }
+#app { padding-left: var(--pad); padding-right: var(--pad); max-width: calc(var(--maxw) + 2 * var(--pad)); }
+header { margin-left: calc(-1 * var(--pad)); margin-right: calc(-1 * var(--pad)); padding-left: var(--pad); padding-right: var(--pad); transition: box-shadow .2s; }
+#addbar .inner, .dest { max-width: var(--maxw); }
+#addbar { padding-left: var(--pad); padding-right: var(--pad); }
+#addbar .inner { transition: border-color .2s, box-shadow .2s; }
+#addbar .inner:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent), 0 2px 12px rgba(0,0,0,.08); }
+
+/* the menu: a pill that slides to the chosen page */
+nav { position: relative; overflow-x: auto; scrollbar-width: none; }
+nav::-webkit-scrollbar { display: none; }
+nav .pill { position: absolute; top: 3px; bottom: 3px; left: 0; width: 0; border-radius: 7px; background: var(--surface); box-shadow: 0 0 0 1px var(--border), 0 1px 2px rgba(0,0,0,.06); pointer-events: none; }
+nav.ready .pill { transition: transform .32s var(--ease), width .32s var(--ease); }
+nav button { position: relative; z-index: 1; transition: color .2s; }
+nav button.on { background: none; box-shadow: none; }
+
+/* pages slide in from the side they sit on in the menu */
+#view.in-r { animation: inR .26s var(--ease); }
+#view.in-l { animation: inL .26s var(--ease); }
+@keyframes inR { from { opacity: 0; transform: translateX(18px); } }
+@keyframes inL { from { opacity: 0; transform: translateX(-18px); } }
+.appear { animation: appear .3s var(--ease); }
+@keyframes appear { from { opacity: 0; transform: translateY(-6px); } }
+.leaving { overflow: hidden; opacity: 0; transform: translateX(32px); padding-top: 0 !important; padding-bottom: 0 !important; border-bottom-color: transparent !important;
+  transition: height .26s var(--ease), opacity .18s ease, transform .26s var(--ease), padding .26s var(--ease) !important; pointer-events: none; }
+
+/* buttons answer the finger */
+button { transition: background-color .15s, border-color .15s, color .15s, transform .12s; }
+.acts button:active, .choices button:active, .dest button:active, #send:active, .check:active .ring { transform: scale(.96); }
+.ring { transition: background-color .2s, border-color .2s, transform .12s; }
+.ring svg { transform: scale(.4); opacity: 0; transition: transform .25s var(--ease), opacity .15s; visibility: visible; }
+.done .ring svg { transform: scale(1); opacity: 1; }
+.task .name { transition: color .2s; }
+.day { transition: background-color .15s; }
+.day .n { transition: background-color .2s, color .2s; }
+@media (hover: hover) {
+  .acts button:hover, .choices button:hover, .dest button:hover { border-color: var(--text-3); background: var(--chip); }
+  .choices button.sugg:hover { background: var(--chip); }
+  .dest button.on:hover { background: var(--accent); border-color: var(--accent); }
+  nav button:hover { color: var(--text); }
+  .icon-btn:hover, .check:hover { background: var(--chip); }
+  .day:hover { background: var(--chip); }
+  .task .name a:hover { text-decoration: underline; }
+}
+
+/* toast slides up and fades */
+#toast { opacity: 0; pointer-events: none; transform: translate(-50%, 14px); transition: opacity .2s, transform .28s var(--ease); }
+#toast.show { opacity: 1; pointer-events: auto; transform: translate(-50%, 0); }
+
+/* small phones and narrow windows */
+.acts { flex-wrap: wrap; }
+.acts .move { display: flex; gap: 6px; margin-left: auto; }
+@media (max-width: 390px) {
+  nav button { font-size: 13px; padding: 0 3px; }
+  header h1 { font-size: 23px; }
+  .acts { gap: 5px; }
+  .acts button { padding: 0 8px; font-size: 14px; height: 33px; }
+  .acts button.arrow { width: 33px; }
+  .choices button { padding: 0 10px; font-size: 14px; }
+}
+@media (max-width: 360px) {
+  .badge { margin-left: 2px; padding: 0 4px; }
+  .acts, .acts .move { gap: 4px; }
+  .acts button { padding: 0 6px; font-size: 13px; height: 32px; }
+  .acts button.arrow { width: 30px; }
+}
+/* tablets and desktop */
+@media (min-width: 760px) {
+  :root { --maxw: 760px; }
+  header h1 { font-size: 30px; }
+  nav button { font-size: 15px; }
+  .task { padding: 16px 0 14px; }
+  .task .name, .ask .text { font-size: 18px; }
+  #toast { bottom: calc(var(--bottom) + 140px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
 </style>
 </head>
 <body>
@@ -162,6 +244,7 @@ ul { list-style: none; margin: 0; padding: 0; }
     <button class="icon-btn" id="refresh" aria-label="Refresh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5"/></svg></button>
   </header>
   <nav>
+    <span class="pill" aria-hidden="true"></span>
     <button data-view="today" class="on">Today</button>
     <button data-view="tmrw">Tmrw</button>
     <button data-view="inbox">Inbox<span class="badge hidden" id="inboxCount"></span></button>
@@ -181,7 +264,7 @@ ul { list-style: none; margin: 0; padding: 0; }
   </div>
 </form>
 
-<div id="toast" class="hidden"></div>
+<div id="toast" role="status" aria-live="polite"></div>
 
 <script>
 "use strict";
@@ -383,8 +466,8 @@ function taskHTML(x, arrows) {
   if (lateBy) bits.push('<span class="late">' + (lateBy === 1 ? "1 day late" : lateBy + " days late") + "</span>");
   if (x.src) bits.push(esc(x.src));
   if (x.link) bits.push('<a href="' + esc(x.link) + '" target="_blank" rel="noopener">Open mail</a>');
-  const arrowBtns = arrows ? '<button class="arrow' + (arrows.up ? "" : " off") + '" data-act="up" aria-label="Move up">' + UP + "</button>" +
-    '<button class="arrow' + (arrows.down ? "" : " off") + '" data-act="down" aria-label="Move down">' + DOWN + "</button>" : "";
+  const arrowBtns = arrows ? '<span class="move"><button class="arrow' + (arrows.up ? "" : " off") + '" data-act="up" aria-label="Move up">' + UP + "</button>" +
+    '<button class="arrow' + (arrows.down ? "" : " off") + '" data-act="down" aria-label="Move down">' + DOWN + "</button></span>" : "";
   return '<li class="task' + (x.done ? " done" : "") + '" data-id="' + esc(x.id) + '"><div class="top"><div class="body">' +
     '<div class="name">' + esc(x.name) + "</div>" + (bits.length ? '<div class="meta">' + bits.join(" · ") + "</div>" : "") + "</div>" +
     '<button class="check" data-act="done" aria-label="' + (x.done ? "Mark not done" : "Done") + '"><span class="ring">' + CHECK + "</span></button></div>" +
@@ -395,7 +478,9 @@ function render() {
   document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.view === ui.view));
   const waiting = asks.filter(a => a.status === "New" && !a.dec);
   const badge = document.getElementById("inboxCount"); badge.textContent = waiting.length; badge.classList.toggle("hidden", !waiting.length);
-  const before = positions();
+  const before = positions(), switched = ui.shown !== ui.view;
+  const order = ["today", "tmrw", "inbox", "snoozed", "ignored"], dir = order.indexOf(ui.view) >= order.indexOf(ui.shown || "today") ? "in-r" : "in-l";
+  ui.shown = ui.view;
   if (ui.view === "today") {
     const { open, done } = todayList();
     title.textContent = open.length ? open.length + " to do today" : "All done";
@@ -432,13 +517,33 @@ function render() {
       (kind === "inbox" && choices.includes(a.sugg) ? '<div class="hint">Suggested: <b>' + esc(label(a.sugg)) + "</b></div>" : "") + "</div>").join("")
       : '<div class="empty">' + (kind === "inbox" ? "<b>Inbox clear</b>New asks from mail and Slack land here" : kind === "snoozed" ? "<b>Nothing snoozed</b>Snoozed asks wait here until their day" : "<b>Nothing ignored</b>Asks you ignore are kept here") + "</div>";
   }
-  animate(before); preview();
+  if (switched) { view.classList.remove("in-r", "in-l"); void view.offsetWidth; view.classList.add(dir); }
+  animate(before, switched); preview(); movePill();
+}
+function movePill() {
+  const nav = document.querySelector("nav"), on = nav.querySelector("button.on"), pill = nav.querySelector(".pill");
+  if (!on || !on.offsetWidth) return;
+  pill.style.width = on.offsetWidth + "px"; pill.style.transform = "translateX(" + on.offsetLeft + "px)";
+  if (!nav.classList.contains("ready")) requestAnimationFrame(() => nav.classList.add("ready"));
+  if (on.offsetLeft < nav.scrollLeft || on.offsetLeft + on.offsetWidth > nav.scrollLeft + nav.clientWidth) on.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
+}
+addEventListener("resize", () => { const nav = document.querySelector("nav"); nav.classList.remove("ready"); movePill(); });
+document.getElementById("view").addEventListener("animationend", e => { if (e.target.id === "view") e.target.classList.remove("in-r", "in-l"); });
+// A row that leaves the page folds away first, then the change happens.
+function leave(el, fn) {
+  if (!el || el.classList.contains("leaving") || matchMedia("(prefers-reduced-motion: reduce)").matches) { if (!el || !el.classList.contains("leaving")) fn(); return; }
+  el.style.height = el.offsetHeight + "px"; void el.offsetHeight;
+  el.classList.add("leaving"); el.style.height = "0px";
+  setTimeout(fn, 260);
 }
 // Rows glide to their new place (a ticked task sinks to the bottom).
-function positions() { const m = {}; document.querySelectorAll("[data-id]").forEach(el => { m[el.dataset.id] = el.getBoundingClientRect().top; }); return m; }
-function animate(before) {
-  document.querySelectorAll("[data-id]").forEach(el => {
-    const was = before[el.dataset.id]; if (was === undefined) return;
+const keyOf = el => el.dataset.id || "ask:" + el.dataset.ask;
+function positions() { const m = {}; document.querySelectorAll("[data-id], [data-ask]").forEach(el => { m[keyOf(el)] = el.getBoundingClientRect().top; }); return m; }
+function animate(before, switched) {
+  const had = Object.keys(before).length;
+  document.querySelectorAll("[data-id], [data-ask]").forEach(el => {
+    const was = before[keyOf(el)];
+    if (was === undefined) { if (had && !switched) el.classList.add("appear"); return; }
     const dy = was - el.getBoundingClientRect().top; if (!dy) return;
     el.style.transition = "none"; el.style.transform = "translateY(" + dy + "px)";
     requestAnimationFrame(() => { el.style.transition = "transform .28s cubic-bezier(.2,.8,.2,1)"; el.style.transform = ""; });
@@ -454,24 +559,23 @@ document.getElementById("view").addEventListener("click", e => {
   const choice = e.target.closest("[data-d]");
   if (choice) { const key = choice.closest("[data-ask]").dataset.ask, d = choice.dataset.d;
     const a = key.startsWith("t:") ? asks.find(y => y.tmp === key.slice(2)) : asks.find(y => y.row === +key);
-    if (a) { change({ k: "decide", row: a.row, id: a.id, tmp: a.row ? undefined : a.tmp, d, until: d === "Snooze" ? dated(t + 2) : "" }); toast({ Today: "Added to today", Tomorrow: "Added to tomorrow", Snooze: "Snoozed to " + nice(t + 2), Ignore: "Ignored", Done: "Marked done", "": "Back in the Inbox" }[d]); } return; }
+    if (a) leave(choice.closest("[data-ask]"), () => { change({ k: "decide", row: a.row, id: a.id, tmp: a.row ? undefined : a.tmp, d, until: d === "Snooze" ? dated(t + 2) : "" }); toast({ Today: "Added to today", Tomorrow: "Added to tomorrow", Snooze: "Snoozed to " + nice(t + 2), Ignore: "Ignored", Done: "Marked done", "": "Back in the Inbox" }[d]); }); return; }
   const act = e.target.closest("[data-act]"); if (!act) return;
-  const id = act.closest("[data-id]").dataset.id, kind = act.dataset.act;
+  const row = act.closest("[data-id]"), id = row.dataset.id, kind = act.dataset.act;
   if (id.startsWith("ask#")) {   // a task that came from the Inbox
     const a = asks.find(y => y.row === +id.slice(4)); if (!a) return;
     const d = kind === "done" ? (a.dec === "Done" ? "Today" : "Done") : kind === "tomorrow" ? "Tomorrow" : kind === "inbox" ? "" : "Snooze";
     if (d === "Done") { ui.doneAt[id] = Date.now(); store.set("doneAt", ui.doneAt); }
-    change({ k: "decide", row: a.row, id: a.id, tmp: a.row ? undefined : a.tmp, d, until: d === "Snooze" ? dated(t + 2) : "" });
-    if (kind !== "done") toast(d === "Tomorrow" ? "Moved to tomorrow" : d === "" ? "Back in the Inbox" : "Snoozed to " + nice(t + 2));
+    const go = () => { change({ k: "decide", row: a.row, id: a.id, tmp: a.row ? undefined : a.tmp, d, until: d === "Snooze" ? dated(t + 2) : "" });
+      if (kind !== "done") toast(d === "Tomorrow" ? "Moved to tomorrow" : d === "" ? "Back in the Inbox" : "Snoozed to " + nice(t + 2)); };
+    if (kind === "done") go(); else leave(row, go);
     return;
   }
   const x = tasks[id]; if (!x) return;
   const ref = x.tmp && !made[x.tmp] ? { tmp: x.tmp, name: x.name } : { tab: x.tab, row: x.row, name: x.name };
   if (kind === "inbox") {   // the task leaves its week tab and waits in the Inbox, with its mail link
     const tmp = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-    change({ k: "inbox", tmp, name: x.name, link: x.link || "", added: ymd(t) });
-    change({ k: "remove", ref });
-    toast("Moved to the Inbox");
+    leave(row, () => { change({ k: "inbox", tmp, name: x.name, link: x.link || "", added: ymd(t) }); change({ k: "remove", ref }); toast("Moved to the Inbox"); });
     return;
   }
   if (kind === "up" || kind === "down") {   // reorder today's open tasks; the order is saved in column J of the sheet
@@ -487,7 +591,8 @@ document.getElementById("view").addEventListener("click", e => {
     change({ k: "done", ref, value: !x.done });
   } else {
     const to = t + (kind === "tomorrow" ? 1 : 2);
-    change({ k: "move", ref, day: to }); toast((kind === "tomorrow" ? "Moved to " : "Snoozed to ") + nice(to));
+    const go = () => { change({ k: "move", ref, day: to }); toast((kind === "tomorrow" ? "Moved to " : "Snoozed to ") + nice(to)); };
+    if (to === x.day) go(); else leave(row, go);
   }
 });
 document.querySelector("nav").addEventListener("click", e => { const b = e.target.closest("[data-view]"); if (!b) return; ui.view = b.dataset.view; ui.weekOff = 0; ui.pick = null; dest = ui.view === "tmrw" ? "tomorrow" : "today"; render(); window.scrollTo(0, 0); });
@@ -515,6 +620,9 @@ function preview() {
 function defaultDayFor(d) { const keep = dest; dest = d; const day = defaultDay(); dest = keep; return day; }
 destBar.addEventListener("click", e => { const b = e.target.closest("[data-dest]"); if (!b) return; dest = b.dataset.dest; preview(); input.focus(); });
 input.addEventListener("input", preview);
+const narrow = matchMedia("(max-width: 400px)");
+const placeholder = () => { input.placeholder = narrow.matches ? "New task…" : "New task, e.g. Call Andi Friday"; };
+placeholder(); narrow.addEventListener("change", placeholder);
 function addToInbox(name) {
   const t = todayDay(), tmp = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   change({ k: "inbox", tmp, name, added: ymd(t) });
@@ -568,8 +676,8 @@ mic.addEventListener("click", () => {
 let toastTimer;
 function toast(msg, label, fn) {
   const el = document.getElementById("toast"); el.innerHTML = "<span>" + esc(msg) + "</span>";
-  if (label) { const b = document.createElement("button"); b.textContent = label; b.onclick = () => { el.classList.add("hidden"); fn(); }; el.appendChild(b); }
-  el.classList.remove("hidden"); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.add("hidden"), label ? 5000 : 2200);
+  if (label) { const b = document.createElement("button"); b.textContent = label; b.onclick = () => { el.classList.remove("show"); fn(); }; el.appendChild(b); }
+  el.classList.add("show"); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("show"), label ? 5000 : 2200);
 }
 function status() {
   const el = document.getElementById("sync");
