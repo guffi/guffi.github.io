@@ -53,9 +53,10 @@ header h1 { font-size: 26px; font-weight: 600; margin: 0; flex: 1; letter-spacin
 @keyframes spin { to { transform: rotate(360deg); } }
 
 nav { display: flex; gap: 4px; background: var(--chip); border: 1px solid var(--border); border-radius: 10px; padding: 3px; margin-bottom: 10px; }
-nav button { flex: 1; height: 36px; border-radius: 7px; font-weight: 500; font-size: 15px; color: var(--text-2); }
+nav button { flex: 1 1 auto; height: 36px; padding: 0 4px; border-radius: 7px; font-weight: 500; font-size: 14px; color: var(--text-2); white-space: nowrap; }
 nav button.on { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: 0 0 0 1px var(--border), 0 1px 2px rgba(0,0,0,.06); }
-.badge { display: inline-block; min-width: 20px; padding: 0 6px; margin-left: 5px; border-radius: 10px; background: var(--accent); color: var(--on-accent); font-size: 12px; font-weight: 600; line-height: 20px; }
+.badge { display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 4px; border-radius: 9px; background: var(--accent); color: var(--on-accent); font-size: 11px; font-weight: 600; line-height: 18px; }
+.ask .when { font-size: 14px; color: var(--text); font-weight: 500; margin-top: 2px; }
 
 .week-head { display: flex; align-items: center; gap: 4px; margin: 6px 0 6px; }
 .week-head .title { flex: 1; text-align: center; font-weight: 600; font-size: 17px; }
@@ -160,8 +161,10 @@ ul { list-style: none; margin: 0; padding: 0; }
   </header>
   <nav>
     <button data-view="today" class="on">Today</button>
-    <button data-view="week">Week</button>
+    <button data-view="tmrw">Tmrw</button>
     <button data-view="inbox">Inbox<span class="badge hidden" id="inboxCount"></span></button>
+    <button data-view="snoozed">Snoozed</button>
+    <button data-view="ignored">Ignored</button>
   </nav>
   <main id="view"></main>
 </div>
@@ -251,7 +254,7 @@ function build() {
     const id = tab + "#" + (i + 2);
     tasks[id] = { id, tab, row: i + 2, name, day: dayOfText(x[2]), done: String(x[0]).toUpperCase() === "TRUE", src: String(x[5] || ""), link: goodLink(x[6]), rank: +x[9] || null };
   });
-  asks = (S.inbox || []).map((x, i) => ({ row: i + 2, id: String(x[0] || "").trim(), src: String(x[2] || ""), from: String(x[3] || ""), ask: String(x[4] || "").trim(), link: goodLink(x[5]), sugg: String(x[6] || ""), dec: String(x[7] || ""), status: String(x[10] || ""), note: String(x[11] || "").trim() })).filter(a => a.id && a.ask);
+  asks = (S.inbox || []).map((x, i) => ({ row: i + 2, id: String(x[0] || "").trim(), src: String(x[2] || ""), from: String(x[3] || ""), ask: String(x[4] || "").trim(), link: goodLink(x[5]), sugg: String(x[6] || ""), dec: String(x[7] || ""), until: dayOfText(x[8]), status: String(x[10] || ""), note: String(x[11] || "").trim() })).filter(a => a.id && a.ask);
   for (const op of queue) apply(op);
 }
 const goodLink = u => (/^https:\/\/mail\.google\.com\/\S*$/.test(String(u || "").trim()) ? String(u).trim() : "");
@@ -274,7 +277,10 @@ function apply(op) {
   } else if (op.k === "decide") {
     const m = op.tmp && made[op.tmp];
     const a = op.tmp ? asks.find(y => y.tmp === op.tmp || (m && y.row === m.row)) : asks.find(y => y.row === op.row && y.id === op.id);
-    if (a) a.dec = op.d;
+    if (a) { a.dec = op.d;
+      if (op.d === "Snooze") { a.status = "Snoozed"; a.until = dayOfText(op.until); }
+      else if (op.d === "Ignore") a.status = "Triaged";
+      else if (op.d === "") { a.status = "New"; a.until = NaN; } }
   }
 }
 
@@ -334,7 +340,7 @@ async function refresh(quiet) {
   if (!API || !TOKEN) return;
   const btn = document.getElementById("refresh"); btn.classList.add("spin");
   try {
-    const t = todayDay(), shown = monday(t) + 7 * ui.weekOff;
+    const t = todayDay(), shown = monday(t + 1) + 7 * ui.weekOff;
     const want = new Set([monday(t) - 14, monday(t) - 7, monday(t), monday(t) + 7, shown].map(tabOf));
     const res = await call({ op: "load", tabs: [...want], tz: Intl.DateTimeFormat().resolvedOptions().timeZone });
     if (res.auth) return showLogin("Please log in again.");
@@ -395,12 +401,12 @@ function render() {
     const arrowsOf = x => { if (x.ask) return undefined; const i = movable.indexOf(x); return { up: i > 0, down: i < movable.length - 1 }; };
     view.innerHTML = open.length + done.length ? "<ul>" + open.map(x => taskHTML(x, arrowsOf(x))).join("") + done.map(x => taskHTML(x)).join("") + "</ul>"
       : '<div class="empty"><b>Nothing due</b>' + (waiting.length ? waiting.length + " asks to triage in the Inbox" : "Inbox clear too") + "</div>";
-  } else if (ui.view === "week") {
-    const mon = monday(t) + 7 * ui.weekOff, pick = ui.pick ?? (ui.weekOff ? mon : t), all = Object.values(tasks);
+  } else if (ui.view === "tmrw") {
+    const mon = monday(t + 1) + 7 * ui.weekOff, pick = ui.pick ?? (ui.weekOff ? mon : t + 1), all = Object.values(tasks);
     const per = d => all.filter(x => x.day === d);
     const list = per(pick).sort((a, b) => a.done - b.done || (ui.doneAt[a.id] || 0) - (ui.doneAt[b.id] || 0));
     const left = list.filter(x => !x.done).length;
-    title.textContent = ui.weekOff ? nice(mon) + " – " + nice(mon + 6) : "This week";
+    title.textContent = pick === t + 1 ? "Tomorrow" : pick === t ? "Today" : nice(pick);
     view.innerHTML = '<div class="week-head"><button class="icon-btn" data-week="-1" aria-label="Previous week"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg></button>' +
       '<div class="title">Week ' + weekNumber(mon) + "</div>" +
       '<button class="icon-btn" data-week="1" aria-label="Next week"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg></button></div>' +
@@ -409,12 +415,19 @@ function render() {
       "<h2>" + esc(nice(pick)) + " · " + (left ? left + " to do" : list.length ? "All done" : "Nothing planned") + "</h2>" +
       (list.length ? "<ul>" + list.map(x => taskHTML(x)).join("") + "</ul>" : "");
   } else {
-    title.textContent = waiting.length ? waiting.length + " to triage" : "Inbox";
-    view.innerHTML = waiting.length ? waiting.map(a => '<div class="ask" data-ask="' + (a.row || "t:" + a.tmp) + '"><div class="from">' + esc(a.from) + (a.src ? " · " + esc(a.src) : "") + "</div>" +
+    // Inbox: only what is not processed yet. Snoozed: waiting for their date. Ignored: newest first.
+    const kind = ui.view;
+    const list = kind === "inbox" ? waiting : kind === "snoozed" ? asks.filter(a => a.dec === "Snooze" && a.status !== "Triaged").sort((a, b) => (a.until || 0) - (b.until || 0))
+      : asks.filter(a => a.dec === "Ignore").sort((a, b) => (b.row || 1e6) - (a.row || 1e6));
+    const choices = kind === "inbox" ? ["Today", "Tomorrow", "Snooze", "Ignore", "Done"] : kind === "snoozed" ? ["Today", "Tomorrow", "Inbox", "Ignore"] : ["Inbox", "Today"];
+    const label = d => (d === "Snooze" ? "Snooze 2d" : d === "Inbox" ? "Back to Inbox" : d);
+    title.textContent = kind === "inbox" ? (waiting.length ? waiting.length + " to triage" : "Inbox") : kind === "snoozed" ? (list.length ? list.length + " snoozed" : "Snoozed") : (list.length ? list.length + " ignored" : "Ignored");
+    view.innerHTML = list.length ? list.map(a => '<div class="ask" data-ask="' + (a.row || "t:" + a.tmp) + '"><div class="from">' + esc(a.from) + (a.src ? " · " + esc(a.src) : "") + "</div>" +
+      (kind === "snoozed" ? '<div class="when">' + (isFinite(a.until) ? "Back " + (a.until === t + 1 ? "tomorrow" : esc(nice(a.until))) : "Snoozed") + "</div>" : "") +
       (a.note ? '<div class="note' + (/^Previously due/.test(a.note) ? " prev" : "") + '">' + esc(a.note) + "</div>" : "") +
       '<div class="text">' + (a.link ? '<a href="' + esc(a.link) + '" target="_blank" rel="noopener">' + esc(a.ask) + "</a>" : esc(a.ask)) + "</div>" +
-      '<div class="choices">' + ["Today", "Tomorrow", "Snooze", "Ignore", "Done"].map(d => '<button data-d="' + d + '"' + (a.sugg === d ? ' class="sugg"' : "") + ">" + (d === "Snooze" ? "Snooze 2d" : d) + "</button>").join("") + "</div></div>").join("")
-      : '<div class="empty"><b>Inbox clear</b>New asks from mail and Slack land here</div>';
+      '<div class="choices">' + choices.map(d => '<button data-d="' + (d === "Inbox" ? "" : d) + '"' + (kind === "inbox" && a.sugg === d ? ' class="sugg"' : "") + ">" + label(d) + "</button>").join("") + "</div></div>").join("")
+      : '<div class="empty">' + (kind === "inbox" ? "<b>Inbox clear</b>New asks from mail and Slack land here" : kind === "snoozed" ? "<b>Nothing snoozed</b>Snoozed asks wait here until their day" : "<b>Nothing ignored</b>Asks you ignore are kept here") + "</div>";
   }
   animate(before); preview();
 }
@@ -433,12 +446,12 @@ function animate(before) {
 document.getElementById("view").addEventListener("click", e => {
   const t = todayDay();
   const week = e.target.closest("[data-week]");
-  if (week) { ui.weekOff = Math.max(-8, Math.min(12, ui.weekOff + +week.dataset.week)); ui.pick = null; render(); loadWeek(monday(t) + 7 * ui.weekOff); return; }
-  const pick = e.target.closest("[data-pick]"); if (pick) { ui.pick = +pick.dataset.pick; render(); return; }
+  if (week) { ui.weekOff = Math.max(-8, Math.min(12, ui.weekOff + +week.dataset.week)); ui.pick = null; render(); loadWeek(monday(t + 1) + 7 * ui.weekOff); return; }
+  const pick = e.target.closest("[data-pick]"); if (pick) { ui.pick = +pick.dataset.pick; dest = ui.pick === t + 1 ? "tomorrow" : "today"; render(); return; }
   const choice = e.target.closest("[data-d]");
   if (choice) { const key = choice.closest("[data-ask]").dataset.ask, d = choice.dataset.d;
     const a = key.startsWith("t:") ? asks.find(y => y.tmp === key.slice(2)) : asks.find(y => y.row === +key);
-    if (a) { change({ k: "decide", row: a.row, id: a.id, tmp: a.row ? undefined : a.tmp, d, until: d === "Snooze" ? dated(t + 2) : "" }); toast({ Today: "Added to today", Tomorrow: "Back tomorrow", Snooze: "Snoozed to " + nice(t + 2), Ignore: "Ignored", Done: "Marked done" }[d]); } return; }
+    if (a) { change({ k: "decide", row: a.row, id: a.id, tmp: a.row ? undefined : a.tmp, d, until: d === "Snooze" ? dated(t + 2) : "" }); toast({ Today: "Added to today", Tomorrow: "Added to tomorrow", Snooze: "Snoozed to " + nice(t + 2), Ignore: "Ignored", Done: "Marked done", "": "Back in the Inbox" }[d]); } return; }
   const act = e.target.closest("[data-act]"); if (!act) return;
   const id = act.closest("[data-id]").dataset.id, kind = act.dataset.act;
   if (id.startsWith("ask#")) {   // a task that came from the Inbox
@@ -474,7 +487,7 @@ document.getElementById("view").addEventListener("click", e => {
     change({ k: "move", ref, day: to }); toast((kind === "tomorrow" ? "Moved to " : "Snoozed to ") + nice(to));
   }
 });
-document.querySelector("nav").addEventListener("click", e => { const b = e.target.closest("[data-view]"); if (!b) return; ui.view = b.dataset.view; ui.weekOff = 0; ui.pick = null; render(); window.scrollTo(0, 0); });
+document.querySelector("nav").addEventListener("click", e => { const b = e.target.closest("[data-view]"); if (!b) return; ui.view = b.dataset.view; ui.weekOff = 0; ui.pick = null; dest = ui.view === "tmrw" ? "tomorrow" : "today"; render(); window.scrollTo(0, 0); });
 document.getElementById("refresh").addEventListener("click", () => refresh());
 
 // ---------- Adding ----------
@@ -482,7 +495,11 @@ const input = document.getElementById("addInput"), chip = document.getElementByI
 // Where a new task goes: Today (or the day picked in the Week view), Tomorrow, or the Inbox. A date in the text wins.
 const destBar = document.getElementById("dest");
 let dest = "today";
-function defaultDay() { const t = todayDay(); return dest === "tomorrow" ? t + 1 : ui.view === "week" ? (ui.pick ?? (ui.weekOff ? monday(t) + 7 * ui.weekOff : t)) : t; }
+function defaultDay() {   // the first chip is Today, or the day picked on the Tmrw page when that is neither today nor tomorrow
+  const t = todayDay(); if (dest === "tomorrow") return t + 1;
+  const pick = ui.view === "tmrw" ? (ui.pick ?? (ui.weekOff ? monday(t + 1) + 7 * ui.weekOff : t + 1)) : t;
+  return pick === t + 1 ? t : pick;
+}
 function preview() {
   const t = todayDay(), p = parseAdd(input.value, t), day = p.day ?? defaultDay();
   send.disabled = !p.name;
