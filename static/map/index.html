@@ -818,7 +818,7 @@ function renderHud() {
     '<span class="stat due"><b>' + open.filter(L => L.urgent).length + "</b> due ≤2d</span>" +
     '<span class="stat cold"><b>' + open.filter(L => L.cold).length + "</b> cold</span>" +
     '<span class="stat goal"><b>' + goals.filter(G => G.status === "on track" || G.status === "done").length + "/" + goals.length + "</b> goals moving</span>" +
-    (live.length ? '<span class="stat ag"><b>' + live.length + "</b> agents" + (needs ? " · " + needs + " need you" : "") + "</span>" : "");
+    (live.length ? '<span class="stat ag"><b>' + live.length + "</b> agent" + (live.length > 1 ? "s" : "") + (needs ? " · " + needs + " need you" : "") + "</span>" : "");
   const b = $("agentBadge"); b.classList.toggle("hidden", !live.length); b.textContent = needs ? needs + "!" : live.length;
 }
 let todayCollapsed = store.get("todayCollapsed", innerWidth < 760);
