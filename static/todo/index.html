@@ -8,8 +8,28 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="To Do">
-<meta name="theme-color" content="#FAFAF8" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0F0F0F" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#FAFAF8" id="themeColor">
+<script>
+// Light from 07:00 to 19:00 on this device's clock, dark otherwise. The toggle overrides it until the next switch time.
+(function () {
+  var DAY = 7, NIGHT = 19;
+  function auto(d) { var h = d.getHours(); return h >= DAY && h < NIGHT ? "light" : "dark"; }
+  function nextSwitch(d) { var n = new Date(d); var h = d.getHours(); if (h < DAY) n.setHours(DAY, 0, 0, 0); else if (h < NIGHT) n.setHours(NIGHT, 0, 0, 0); else { n.setDate(n.getDate() + 1); n.setHours(DAY, 0, 0, 0); } return n.getTime(); }
+  function read() { try { return JSON.parse(localStorage.getItem("gs.themeOverride") || "null"); } catch (e) { return null; } }
+  window.themeNow = function () { var now = new Date(), o = read(); return o && o.until > now.getTime() ? o.theme : auto(now); };
+  window.applyTheme = function () {
+    var t = themeNow(); document.documentElement.setAttribute("data-theme", t);
+    var m = document.getElementById("themeColor"); if (m) m.setAttribute("content", t === "dark" ? "#0F0F0F" : "#FAFAF8");
+    var b = document.getElementById("themeToggle"); if (b) { b.textContent = t === "dark" ? "☀" : "☽"; b.setAttribute("aria-label", t === "dark" ? "Switch to light mode" : "Switch to dark mode"); }
+  };
+  window.toggleTheme = function () {
+    var t = themeNow() === "dark" ? "light" : "dark";
+    try { localStorage.setItem("gs.themeOverride", JSON.stringify({ theme: t, until: nextSwitch(new Date()) })); } catch (e) {}
+    applyTheme();
+  };
+  applyTheme();
+})();
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
@@ -25,12 +45,12 @@
   --warn: #B4530B; --toast: #1A1A1A; --toast-text: #FAFAF8; --toast-link: #4DA3FF;
   --top: env(safe-area-inset-top); --bottom: env(safe-area-inset-bottom);
 }
-@media (prefers-color-scheme: dark) { :root {
+:root[data-theme="dark"] {
   --bg: #0F0F0F; --bg-header: rgba(15,15,15,.92); --surface: #1C1C1C; --chip: #171717;
   --text: #E8E8E8; --text-2: #8E8E8E; --text-3: #5E5E5E;
   --accent: #4DA3FF; --on-accent: #0F0F0F; --border: #2A2A2A; --border-strong: #3C3C3C;
   --warn: #F0A050; --toast: #E8E8E8; --toast-text: #0F0F0F; --toast-link: #0066CC;
-} }
+}
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; background: var(--bg); color: var(--text); }
 body { font: 17px/1.4 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; -webkit-font-smoothing: antialiased; overscroll-behavior-y: contain; }
@@ -197,6 +217,19 @@ button { transition: background-color .15s, border-color .15s, color .15s, trans
   transition: max-height .26s var(--ease), opacity .18s, transform .26s var(--ease), margin-bottom .26s var(--ease); }
 #addbar.open .dest { max-height: 44px; opacity: 1; margin-bottom: 8px; transform: none; pointer-events: auto; }
 
+/* theme toggle, as on gudfinnur.com */
+.theme-toggle { width: 36px; height: 24px; flex: none; border: 1px solid var(--border); border-radius: 20px; color: var(--text-2); font-size: 15px; line-height: 1; display: grid; place-items: center; }
+@media (hover: hover) { .theme-toggle:hover { color: var(--text); border-color: var(--text-2); } }
+html, body, header, nav, .task, .ask, #addbar, #addbar .inner, button { transition-property: background-color, border-color, color, box-shadow, transform; transition-duration: .35s, .35s, .35s, .2s, .12s; }
+
+/* the top task today, in the blue */
+.task.first { margin: 6px -12px 4px; padding: 12px 12px 12px; border-radius: 12px; border-bottom-color: transparent;
+  background: color-mix(in srgb, var(--accent) 9%, transparent); box-shadow: inset 3px 0 0 var(--accent); }
+.task .kicker { display: none; }
+.task.first .kicker { display: block; font-size: 11px; font-weight: 600; letter-spacing: .7px; text-transform: uppercase; color: var(--accent); margin-bottom: 3px; }
+.task.first .ring { border-color: var(--accent); }
+.task.first .meta .due { color: var(--accent); }
+
 /* small phones and narrow windows */
 .acts { flex-wrap: wrap; }
 .acts .move { display: flex; gap: 6px; margin-left: auto; }
@@ -246,6 +279,7 @@ button { transition: background-color .15s, border-color .15s, color .15s, trans
   <header>
     <h1 id="title">Today</h1>
     <span id="sync"></span>
+    <button class="theme-toggle" id="themeToggle" type="button" aria-label="Switch theme">☽</button>
     <button class="icon-btn" id="refresh" aria-label="Refresh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5"/></svg></button>
   </header>
   <nav>
@@ -465,15 +499,22 @@ const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 const UP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg>';
 const DOWN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
 // arrows: undefined (no arrows), or { up, down } saying which can move
-function taskHTML(x, arrows) {
+// A Gmail link from the sheet → the same thread in Superhuman (same thread id). mail.superhuman.com opens
+// the Superhuman app where it handles these links, and Superhuman on the web otherwise.
+function superhumanUrl(link) {
+  const m = String(link).match(/[#/](?:all|inbox|sent|starred|search\/[^/]*)\/([0-9a-f]{12,})/i); if (!m) return link;
+  const acct = (String(link).match(/authuser=([^&#]+)/) || [])[1] || "g@brineworks.tech";
+  return "https://mail.superhuman.com/" + decodeURIComponent(acct) + "/thread/" + m[1];
+}
+function taskHTML(x, arrows, first) {
   const t = todayDay(), lateBy = !x.done && x.day < t ? t - x.day : 0, bits = [];
   if (isFinite(x.day)) bits.push('<span class="due">Due ' + esc(nice(x.day)) + "</span>");
   if (lateBy) bits.push('<span class="late">' + (lateBy === 1 ? "1 day late" : lateBy + " days late") + "</span>");
   if (x.src) bits.push(esc(x.src));
-  if (x.link) bits.push('<a href="' + esc(x.link) + '" target="_blank" rel="noopener">Open mail</a>');
+  if (x.link) bits.push('<a href="' + esc(superhumanUrl(x.link)) + '" target="_blank" rel="noopener">Open in Superhuman</a>');
   const arrowBtns = arrows ? '<span class="move"><button class="arrow' + (arrows.up ? "" : " off") + '" data-act="up" aria-label="Move up">' + UP + "</button>" +
     '<button class="arrow' + (arrows.down ? "" : " off") + '" data-act="down" aria-label="Move down">' + DOWN + "</button></span>" : "";
-  return '<li class="task' + (x.done ? " done" : "") + '" data-id="' + esc(x.id) + '"><div class="top"><div class="body">' +
+  return '<li class="task' + (x.done ? " done" : "") + (first && !x.done ? " first" : "") + '" data-id="' + esc(x.id) + '"><div class="top"><div class="body">' + '<span class="kicker">Up next</span>' +
     '<div class="name">' + esc(x.name) + "</div>" + (bits.length ? '<div class="meta">' + bits.join(" · ") + "</div>" : "") + "</div>" +
     '<button class="check" data-act="done" aria-label="' + (x.done ? "Mark not done" : "Done") + '"><span class="ring">' + CHECK + "</span></button></div>" +
     '<div class="acts"><button data-act="tomorrow">Tomorrow</button><button data-act="snooze">Snooze 2d</button><button class="inbox" data-act="inbox">Inbox</button>' + arrowBtns + "</div></li>";
@@ -491,7 +532,7 @@ function render() {
     title.textContent = open.length ? open.length + " to do today" : "All done";
     const movable = open.filter(x => !x.ask);
     const arrowsOf = x => { if (x.ask) return undefined; const i = movable.indexOf(x); return { up: i > 0, down: i < movable.length - 1 }; };
-    view.innerHTML = open.length + done.length ? "<ul>" + open.map(x => taskHTML(x, arrowsOf(x))).join("") + done.map(x => taskHTML(x)).join("") + "</ul>"
+    view.innerHTML = open.length + done.length ? "<ul>" + open.map((x, i) => taskHTML(x, arrowsOf(x), i === 0)).join("") + done.map(x => taskHTML(x)).join("") + "</ul>"
       : '<div class="empty"><b>Nothing due</b>' + (waiting.length ? waiting.length + " asks to triage in the Inbox" : "Inbox clear too") + "</div>";
   } else if (ui.view === "tmrw") {
     const mon = monday(t + 1) + 7 * ui.weekOff, pick = ui.pick ?? (ui.weekOff ? mon : t + 1), all = Object.values(tasks);
@@ -517,7 +558,7 @@ function render() {
     view.innerHTML = list.length ? list.map(a => '<div class="ask" data-ask="' + (a.row || "t:" + a.tmp) + '"><div class="from">' + esc(a.from) + (a.src ? " · " + esc(a.src) : "") + "</div>" +
       (kind === "snoozed" ? '<div class="when">' + (isFinite(a.until) ? "Back " + (a.until === t + 1 ? "tomorrow" : esc(nice(a.until))) : "Snoozed") + "</div>" : "") +
       (a.note ? '<div class="note' + (/^Previously due/.test(a.note) ? " prev" : "") + '">' + esc(a.note) + "</div>" : "") +
-      '<div class="text">' + (a.link ? '<a href="' + esc(a.link) + '" target="_blank" rel="noopener">' + esc(a.ask) + "</a>" : esc(a.ask)) + "</div>" +
+      '<div class="text">' + (a.link ? '<a href="' + esc(superhumanUrl(a.link)) + '" target="_blank" rel="noopener">' + esc(a.ask) + "</a>" : esc(a.ask)) + "</div>" +
       '<div class="choices">' + choices.map(d => '<button data-d="' + (d === "Inbox" ? "" : d) + '"' + (kind === "inbox" && a.sugg === d ? ' class="sugg"' : "") + ">" + label(d) + "</button>").join("") + "</div>" +
       (kind === "inbox" && choices.includes(a.sugg) ? '<div class="hint">Suggested: <b>' + esc(label(a.sugg)) + "</b></div>" : "") + "</div>").join("")
       : '<div class="empty">' + (kind === "inbox" ? "<b>Inbox clear</b>New asks from mail and Slack land here" : kind === "snoozed" ? "<b>Nothing snoozed</b>Snoozed asks wait here until their day" : "<b>Nothing ignored</b>Asks you ignore are kept here") + "</div>";
@@ -602,6 +643,9 @@ document.getElementById("view").addEventListener("click", e => {
 });
 document.querySelector("nav").addEventListener("click", e => { const b = e.target.closest("[data-view]"); if (!b) return; ui.view = b.dataset.view; ui.weekOff = 0; ui.pick = null; dest = ui.view === "tmrw" ? "tomorrow" : "today"; render(); window.scrollTo(0, 0); });
 document.getElementById("refresh").addEventListener("click", () => refresh());
+document.getElementById("themeToggle").addEventListener("click", () => toggleTheme());
+applyTheme(); setInterval(applyTheme, 60000);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") applyTheme(); });
 
 // ---------- Adding ----------
 const input = document.getElementById("addInput"), chip = document.getElementById("chip"), send = document.getElementById("send");
