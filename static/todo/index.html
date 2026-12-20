@@ -149,7 +149,7 @@ ul { list-style: none; margin: 0; padding: 0; }
 <script>
 "use strict";
 // The backend is a Google Apps Script web app on Gudfinnur's own Google account: it holds the password and talks to the sheet.
-const DEFAULT_API = "";
+const DEFAULT_API = "https://script.google.com/macros/s/AKfycbwqk4sPUy9wmaAWl5A_MdPExeVewAJ_ZNXYhnFOUMBPZrhx2ya70jB3NQfagsPmiSvp/exec";
 
 // ---------- Dates: whole days since 1970, as the widget counts them ----------
 const DAY = 86400000;
@@ -464,7 +464,7 @@ function showLogin(note) {
   document.getElementById("login").classList.remove("hidden");
   document.getElementById("apiInput").classList.toggle("hidden", !!DEFAULT_API);
   if (API) document.getElementById("apiInput").value = API;
-  document.getElementById("loginNote").textContent = note || (API ? "Enter your password." : "Paste the connection link, then choose a password. The first password you use becomes the password.");
+  document.getElementById("loginNote").textContent = note || (API ? "Enter your password. The very first time, what you type becomes the password (6+ characters)." : "Paste the connection link, then choose a password. The first password you use becomes the password.");
 }
 function showApp() {
   document.getElementById("login").classList.add("hidden");
