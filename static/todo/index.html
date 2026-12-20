@@ -6,110 +6,135 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="To Do">
-<meta name="theme-color" content="#132D77">
+<meta name="theme-color" content="#FAFAF8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0F0F0F" media="(prefers-color-scheme: dark)">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <title>To Do</title>
 <style>
+/* Same look as gudfinnur.com: off-white page, near-black ink, Inter, one blue, hairline borders. Dark mode follows the phone. */
 :root {
-  --ground: #132D77; --well: #0E2363; --line: rgba(255,255,255,.13); --ink: #fff; --gray: rgba(255,255,255,.72);
-  --dim: rgba(255,255,255,.5); --accent: #F6DA6F; --deep: #14245C;
+  --bg: #FAFAF8; --bg-header: rgba(250,250,248,.92); --surface: #FFFFFF; --chip: #F0F0EC;
+  --text: #1A1A1A; --text-2: #6B6B6B; --text-3: #999;
+  --accent: #0066CC; --on-accent: #FFFFFF; --border: #E5E5E5; --border-strong: #CFCFCA;
+  --warn: #B4530B; --toast: #1A1A1A; --toast-text: #FAFAF8; --toast-link: #4DA3FF;
   --top: env(safe-area-inset-top); --bottom: env(safe-area-inset-bottom);
 }
+@media (prefers-color-scheme: dark) { :root {
+  --bg: #0F0F0F; --bg-header: rgba(15,15,15,.92); --surface: #1C1C1C; --chip: #171717;
+  --text: #E8E8E8; --text-2: #8E8E8E; --text-3: #5E5E5E;
+  --accent: #4DA3FF; --on-accent: #0F0F0F; --border: #2A2A2A; --border-strong: #3C3C3C;
+  --warn: #F0A050; --toast: #E8E8E8; --toast-text: #0F0F0F; --toast-link: #0066CC;
+} }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body { margin: 0; background: var(--ground); color: var(--ink); }
-body { font: 17px/1.3 ui-rounded, "SF Pro Rounded", system-ui, -apple-system, sans-serif; -webkit-font-smoothing: antialiased; overscroll-behavior-y: contain; }
+html, body { margin: 0; background: var(--bg); color: var(--text); }
+body { font: 17px/1.4 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; -webkit-font-smoothing: antialiased; overscroll-behavior-y: contain; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 input { font: inherit; }
 .hidden { display: none !important; }
+a { color: var(--accent); }
 
-#app { min-height: 100dvh; padding: calc(var(--top) + 12px) 20px calc(var(--bottom) + 140px); max-width: 640px; margin: 0 auto; }
-header { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
-header h1 { font-size: 30px; font-weight: 700; margin: 0; flex: 1; letter-spacing: -.3px; }
-#sync { font-size: 13px; color: var(--dim); }
-#sync.bad { color: var(--accent); }
-.icon-btn { width: 40px; height: 40px; border-radius: 20px; display: grid; place-items: center; color: var(--gray); }
-.icon-btn:active { background: var(--well); }
-.icon-btn svg { width: 22px; height: 22px; }
+#app { min-height: 100dvh; padding: 0 20px calc(var(--bottom) + 150px); max-width: 680px; margin: 0 auto; }
+header { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 12px; margin: 0 -20px 16px; padding: calc(var(--top) + 10px) 20px 10px;
+  background: var(--bg-header); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); }
+header h1 { font-size: 26px; font-weight: 600; margin: 0; flex: 1; letter-spacing: -.4px; line-height: 1.2; }
+#sync { font-size: 13px; color: var(--text-3); }
+#sync.bad { color: var(--warn); }
+.icon-btn { width: 40px; height: 40px; border-radius: 20px; display: grid; place-items: center; color: var(--text-2); }
+.icon-btn:active { background: var(--chip); }
+.icon-btn svg { width: 21px; height: 21px; }
+#refresh { border: 1px solid var(--border); width: 36px; height: 36px; }
 #refresh.spin svg { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-nav { display: flex; gap: 6px; background: var(--well); border-radius: 14px; padding: 4px; margin-bottom: 14px; }
-nav button { flex: 1; height: 38px; border-radius: 10px; font-weight: 600; font-size: 16px; color: var(--gray); }
-nav button.on { background: var(--ground); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.25); }
-.badge { display: inline-block; min-width: 20px; padding: 0 6px; margin-left: 4px; border-radius: 10px; background: var(--accent); color: var(--deep); font-size: 13px; line-height: 20px; }
+nav { display: flex; gap: 4px; background: var(--chip); border: 1px solid var(--border); border-radius: 10px; padding: 3px; margin-bottom: 10px; }
+nav button { flex: 1; height: 36px; border-radius: 7px; font-weight: 500; font-size: 15px; color: var(--text-2); }
+nav button.on { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: 0 0 0 1px var(--border), 0 1px 2px rgba(0,0,0,.06); }
+.badge { display: inline-block; min-width: 20px; padding: 0 6px; margin-left: 5px; border-radius: 10px; background: var(--accent); color: var(--on-accent); font-size: 12px; font-weight: 600; line-height: 20px; }
 
-.week-head { display: flex; align-items: center; gap: 4px; margin: 2px 0 8px; }
-.week-head .title { flex: 1; text-align: center; font-weight: 600; font-size: 18px; }
-.strip { display: grid; grid-template-columns: repeat(7, 1fr); margin-bottom: 14px; }
-.day { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 0; border-radius: 12px; }
-.day .wd { font-size: 13px; color: var(--dim); }
-.day .n { font-weight: 700; font-size: 16px; width: 32px; height: 26px; line-height: 26px; text-align: center; border-radius: 13px; }
-.day .dots { font-size: 11px; color: var(--gray); height: 14px; }
-.day.today .wd { color: var(--accent); font-weight: 700; }
-.day.on .n { background: var(--accent); color: var(--deep); }
+.week-head { display: flex; align-items: center; gap: 4px; margin: 6px 0 6px; }
+.week-head .title { flex: 1; text-align: center; font-weight: 600; font-size: 17px; }
+.strip { display: grid; grid-template-columns: repeat(7, 1fr); margin-bottom: 10px; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+.day { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px 0; border-radius: 10px; }
+.day .wd { font-size: 12px; color: var(--text-3); font-weight: 500; }
+.day .n { font-weight: 600; font-size: 16px; width: 32px; height: 28px; line-height: 28px; text-align: center; border-radius: 14px; }
+.day .dots { font-size: 11px; color: var(--text-2); height: 14px; }
+.day.today .wd { color: var(--accent); font-weight: 600; }
+.day.on .n { background: var(--accent); color: var(--on-accent); }
 
-h2 { font-size: 17px; font-weight: 600; margin: 4px 0 2px; color: var(--gray); }
+h2 { font-size: 14px; font-weight: 500; margin: 12px 0 0; color: var(--text-2); text-transform: uppercase; letter-spacing: .4px; }
 ul { list-style: none; margin: 0; padding: 0; }
-.task { padding: 12px 0 10px; border-bottom: 1px solid var(--line); will-change: transform; }
-.task .name { font-weight: 700; font-size: 17px; overflow-wrap: anywhere; }
+.task { padding: 14px 0 12px; border-bottom: 1px solid var(--border); will-change: transform; }
+.task .name { font-weight: 600; font-size: 17px; line-height: 1.35; overflow-wrap: anywhere; }
 .task .name a { color: inherit; text-decoration: none; }
-.task.done .name { color: var(--dim); text-decoration: line-through; text-decoration-thickness: 1.5px; }
-.task .meta { font-size: 14px; color: var(--gray); margin-top: 2px; }
-.task .meta .late { color: var(--accent); }
-.task .meta a { color: var(--gray); }
+.task.done .name { color: var(--text-3); text-decoration: line-through; text-decoration-thickness: 1.5px; font-weight: 500; }
+.task .meta { font-size: 14px; color: var(--text-2); margin-top: 3px; }
+.task .meta .due { color: var(--text); font-weight: 500; }
+.task .meta .late { color: var(--warn); font-weight: 500; }
+.task .meta a { color: var(--accent); text-decoration: none; }
+.task.done .meta .due { color: var(--text-3); font-weight: 400; }
 .task .top { display: flex; gap: 10px; align-items: flex-start; }
-.task .body { flex: 1; min-width: 0; padding-top: 2px; }
-.check { width: 48px; height: 48px; flex: none; display: grid; place-items: center; margin: -8px -12px -8px 0; border-radius: 24px; }
-.check:active { background: var(--well); }
-.acts { display: flex; gap: 4px; margin-top: 4px; margin-left: -10px; }
-.acts button { height: 38px; padding: 0 10px; border-radius: 19px; font-size: 16px; font-weight: 400; font-style: italic; color: var(--gray); }
-.acts button:active { background: var(--well); }
-.ring { width: 28px; height: 28px; border-radius: 14px; border: 2px solid var(--gray); display: inline-grid; place-items: center; }
+.task .body { flex: 1; min-width: 0; }
+.check { width: 48px; height: 48px; flex: none; display: grid; place-items: center; margin: -10px -12px -8px 0; border-radius: 24px; }
+.check:active { background: var(--chip); }
+.ring { width: 26px; height: 26px; border-radius: 13px; border: 1.5px solid var(--text-3); display: inline-grid; place-items: center; background: var(--surface); }
 .done .ring { background: var(--accent); border-color: var(--accent); }
-.ring svg { width: 16px; height: 16px; color: var(--deep); visibility: hidden; }
+.ring svg { width: 15px; height: 15px; color: var(--on-accent); visibility: hidden; }
 .done .ring svg { visibility: visible; }
+.acts { display: flex; gap: 6px; margin-top: 10px; }
+.acts button { height: 34px; padding: 0 9px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--surface); font-size: 15px; font-style: italic; color: var(--text); white-space: nowrap; }
+.acts button.inbox { font-style: normal; }
+.acts button.arrow { width: 34px; padding: 0; display: grid; place-items: center; font-style: normal; color: var(--text-2); }
+.acts button.arrow svg { width: 18px; height: 18px; }
+.acts button.arrow.off { visibility: hidden; }
+.acts button:active { background: var(--chip); }
 .done .acts { display: none; }
 
-.ask { padding: 14px 0 12px; border-bottom: 1px solid var(--line); }
-.ask .from { font-size: 14px; color: var(--gray); }
-.ask .text { font-weight: 700; font-size: 17px; margin: 3px 0 8px; overflow-wrap: anywhere; }
-.ask .text a { color: inherit; }
-.choices { display: flex; flex-wrap: wrap; gap: 8px; }
-.choices button { height: 36px; padding: 0 14px; border-radius: 18px; background: var(--well); font-size: 15px; }
-.choices button.sugg { background: var(--accent); color: var(--deep); font-weight: 600; }
-.choices button:active { filter: brightness(1.2); }
+.ask { padding: 14px 0 14px; border-bottom: 1px solid var(--border); }
+.ask .from { font-size: 14px; color: var(--text-2); }
+.ask .note { font-size: 14px; color: var(--text-2); margin-top: 2px; }
+.ask .note.prev { color: var(--warn); font-weight: 500; }
+.ask .text { font-weight: 600; font-size: 17px; line-height: 1.35; margin: 3px 0 0; overflow-wrap: anywhere; }
+.ask .text a { color: inherit; text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
+.choices { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.choices button { height: 34px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--surface); font-size: 15px; }
+.choices button.sugg { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+.choices button:active { filter: brightness(.95); }
 
-.empty { text-align: center; color: var(--gray); padding: 48px 0; }
-.empty b { display: block; color: var(--ink); font-size: 24px; margin-bottom: 6px; }
+.empty { text-align: center; color: var(--text-2); padding: 56px 0; }
+.empty b { display: block; color: var(--text); font-size: 22px; font-weight: 600; margin-bottom: 6px; }
 
-#addbar { position: fixed; left: 0; right: 0; bottom: 0; padding: 10px 12px calc(var(--bottom) + 10px); background: linear-gradient(to top, var(--ground) 75%, rgba(19,45,119,0)); }
-#addbar .inner { max-width: 640px; margin: 0 auto; display: flex; gap: 8px; align-items: center; background: #fff; color: #1A1A1A; border-radius: 26px; padding: 4px 4px 4px 16px; box-shadow: 0 4px 18px rgba(0,0,0,.3); }
-.dest { max-width: 640px; margin: 0 auto 8px; display: flex; gap: 6px; }
-.dest button { height: 34px; padding: 0 14px; border-radius: 17px; background: var(--well); color: var(--gray); font-size: 15px; font-weight: 600; }
-.dest button.on { background: var(--accent); color: var(--deep); }
-#addbar input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: #1A1A1A; font-size: 17px; height: 44px; }
-#chip { font-size: 13px; font-weight: 600; background: #E8EDFB; color: #2046B4; border-radius: 12px; padding: 4px 8px; white-space: nowrap; }
-#mic, #send { width: 44px; height: 44px; border-radius: 22px; display: grid; place-items: center; flex: none; }
-#mic { color: #2046B4; }
-#mic svg, #send svg { width: 22px; height: 22px; }
+#addbar { position: fixed; left: 0; right: 0; bottom: 0; padding: 18px 12px calc(var(--bottom) + 10px); background: linear-gradient(to top, var(--bg) 78%, transparent); }
+#addbar .inner { max-width: 680px; margin: 0 auto; display: flex; gap: 8px; align-items: center; background: var(--surface); border: 1px solid var(--border-strong); border-radius: 26px; padding: 4px 4px 4px 16px; box-shadow: 0 2px 12px rgba(0,0,0,.08); }
+.dest { max-width: 680px; margin: 0 auto 8px; display: flex; gap: 6px; }
+.dest button { height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text-2); font-size: 14px; font-weight: 500; }
+.dest button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+#addbar input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--text); font-size: 17px; height: 44px; }
+#addbar input::placeholder { color: var(--text-3); }
+#chip { font-size: 13px; font-weight: 600; color: var(--accent); border: 1px solid var(--border); border-radius: 8px; padding: 3px 8px; white-space: nowrap; }
+#mic, #send { width: 42px; height: 42px; border-radius: 21px; display: grid; place-items: center; flex: none; }
+#mic { color: var(--accent); }
+#mic svg, #send svg { width: 21px; height: 21px; }
 #mic.on { background: #E5484D; color: #fff; animation: pulse 1.2s ease-in-out infinite; }
 @keyframes pulse { 50% { box-shadow: 0 0 0 8px rgba(229,72,77,.25); } }
-#send { background: #2046B4; color: #fff; }
-#send:disabled { background: #C9D3EF; }
+#send { background: var(--accent); color: var(--on-accent); }
+#send:disabled { background: var(--chip); color: var(--text-3); }
 
-#toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--bottom) + 122px); background: #0B1A47; color: #fff; padding: 10px 14px; border-radius: 14px; font-size: 15px; display: flex; gap: 14px; align-items: center; box-shadow: 0 4px 16px rgba(0,0,0,.35); max-width: calc(100% - 32px); }
-#toast button { color: var(--accent); font-weight: 700; }
+#toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--bottom) + 128px); background: var(--toast); color: var(--toast-text); padding: 10px 14px; border-radius: 10px; font-size: 15px; display: flex; gap: 14px; align-items: center; box-shadow: 0 4px 16px rgba(0,0,0,.18); max-width: calc(100% - 32px); }
+#toast button { color: var(--toast-link); font-weight: 600; }
 
 #login { min-height: 100dvh; display: grid; place-items: center; padding: 24px; }
 #login form { width: 100%; max-width: 360px; display: grid; gap: 12px; }
-#login h1 { font-size: 30px; margin: 0 0 4px; }
-#login p { color: var(--gray); margin: 0 0 6px; font-size: 15px; }
-#login input { height: 48px; border-radius: 12px; border: 0; padding: 0 14px; font-size: 17px; }
-#login .go { height: 48px; border-radius: 12px; background: var(--accent); color: var(--deep); font-weight: 700; }
-#login .err { color: var(--accent); min-height: 20px; font-size: 15px; }
+#login h1 { font-size: 28px; font-weight: 600; margin: 0 0 4px; letter-spacing: -.4px; }
+#login p { color: var(--text-2); margin: 0 0 6px; font-size: 15px; }
+#login input { height: 48px; border-radius: 10px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); padding: 0 14px; font-size: 17px; }
+#login .go { height: 48px; border-radius: 10px; background: var(--accent); color: var(--on-accent); font-weight: 600; }
+#login .err { color: var(--warn); min-height: 20px; font-size: 15px; }
 .sr { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 </style>
 </head>
@@ -144,7 +169,7 @@ ul { list-style: none; margin: 0; padding: 0; }
 <form id="addbar" class="hidden" autocomplete="off">
   <div class="dest" id="dest"><button type="button" data-dest="today" class="on">Today</button><button type="button" data-dest="tomorrow">Tomorrow</button><button type="button" data-dest="inbox">Inbox</button></div>
   <div class="inner">
-    <input id="addInput" type="text" placeholder="New task, e.g. Call Andi Friday" enterkeyhint="done" autocapitalize="sentences">
+    <input id="addInput" type="text" placeholder="New task, e.g. Call Andi Fri" enterkeyhint="done" autocapitalize="sentences">
     <span id="chip" class="hidden"></span>
     <button type="button" id="mic" aria-label="Speak a task"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
     <button type="submit" id="send" aria-label="Add task" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
@@ -224,9 +249,9 @@ function build() {
   for (const [tab, rows] of Object.entries(S.tabs)) (rows || []).forEach((x, i) => {
     const name = String(x[1] || "").trim(); if (!name) return;
     const id = tab + "#" + (i + 2);
-    tasks[id] = { id, tab, row: i + 2, name, day: dayOfText(x[2]), done: String(x[0]).toUpperCase() === "TRUE", src: String(x[5] || ""), link: goodLink(x[6]) };
+    tasks[id] = { id, tab, row: i + 2, name, day: dayOfText(x[2]), done: String(x[0]).toUpperCase() === "TRUE", src: String(x[5] || ""), link: goodLink(x[6]), rank: +x[9] || null };
   });
-  asks = (S.inbox || []).map((x, i) => ({ row: i + 2, id: String(x[0] || "").trim(), src: String(x[2] || ""), from: String(x[3] || ""), ask: String(x[4] || "").trim(), link: goodLink(x[5]), sugg: String(x[6] || ""), dec: String(x[7] || ""), status: String(x[10] || "") })).filter(a => a.id && a.ask);
+  asks = (S.inbox || []).map((x, i) => ({ row: i + 2, id: String(x[0] || "").trim(), src: String(x[2] || ""), from: String(x[3] || ""), ask: String(x[4] || "").trim(), link: goodLink(x[5]), sugg: String(x[6] || ""), dec: String(x[7] || ""), status: String(x[10] || ""), note: String(x[11] || "").trim() })).filter(a => a.id && a.ask);
   for (const op of queue) apply(op);
 }
 const goodLink = u => (/^https:\/\/mail\.google\.com\/\S*$/.test(String(u || "").trim()) ? String(u).trim() : "");
@@ -239,7 +264,9 @@ function apply(op) {
   } else if (op.k === "remove") { delete tasks[refId(op.ref)]; }
   else if (op.k === "done" || op.k === "move") {
     const t = tasks[refId(op.ref)]; if (!t) return;
-    if (op.k === "done") t.done = op.value; else t.day = op.day;
+    if (op.k === "done") t.done = op.value; else { t.day = op.day; t.rank = null; }
+  } else if (op.k === "order") {   // the order picked with the arrows: 1 is the top
+    for (const it of op.items) { const t = tasks[refId(it.ref)]; if (t) t.rank = it.rank; }
   } else if (op.k === "inbox") {   // an ask added here, shown before the sheet has it
     const m = made[op.tmp];
     if (m && asks.some(y => y.row === m.row)) return;
@@ -257,7 +284,7 @@ async function call(body) {
   if (!r.ok) throw new Error("HTTP " + r.status);
   return r.json();
 }
-let sending = false, failures = 0;
+let sending = false, failures = 0, reread = false;
 async function pump() {
   if (sending || !queue.length || !API || !TOKEN) { status(); return; }
   sending = true; status();
@@ -272,6 +299,7 @@ async function pump() {
         const a = asks.find(y => y.tmp === op.tmp); if (a) { a.row = res.row; a.id = res.id; } }
       if (!res.ok && !res.gone) throw new Error(res.error || "Save failed");
       if (!res.ok && res.gone) toast(res.error || "That task moved in the sheet. Refreshed.");
+      if (op.k === "decide" && res.ok) reread = true;
       queue.shift(); store.set("queue", queue); failures = 0;
       if (!res.ok && res.gone) { sending = false; return refresh(); }
     }
@@ -279,11 +307,13 @@ async function pump() {
     failures++; setTimeout(pump, Math.min(30000, 2000 * failures));
   }
   sending = false; status();
+  if (reread && !queue.length) { reread = false; refresh(true); }
 }
 function wire(op) {
   const at = r => (r.tmp ? made[r.tmp] && { tab: made[r.tmp].tab, row: made[r.tmp].row } : { tab: r.tab, row: r.row });
   if (op.k === "add") return { op: "add", tab: op.tab, name: op.name, date: dated(op.day), added: op.added };
   if (op.k === "inbox") return { op: "inbox", name: op.name, link: op.link || "", added: op.added };
+  if (op.k === "order") { const items = op.items.map(it => { const w = at(it.ref); return w && { ...w, name: it.ref.name, rank: it.rank }; }).filter(Boolean); return items.length ? { op: "order", items } : null; }
   if (op.k === "decide") { const m = op.tmp ? made[op.tmp] : op; if (!m) return null; return { op: "decide", row: m.row, id: m.id, d: op.d, until: op.until || "" }; }
   const where = at(op.ref); if (!where) return null;
   if (op.k === "done") return { op: "done", ...where, name: op.ref.name, value: op.value };
@@ -296,7 +326,9 @@ function rekey(tmp) {   // a task added here now has its row: give it its real i
   if (ui.doneAt["tmp:" + tmp]) { ui.doneAt[old.id] = ui.doneAt["tmp:" + tmp]; delete ui.doneAt["tmp:" + tmp]; }
   render();
 }
-function change(op) { queue.push(op); store.set("queue", queue); apply(op); render(); pump(); }
+function change(op) {
+  if (op.k === "order") queue = queue.filter((o, i) => o.k !== "order" || (i === 0 && sending));
+  queue.push(op); store.set("queue", queue); apply(op); render(); pump(); }
 
 async function refresh(quiet) {
   if (!API || !TOKEN) return;
@@ -304,7 +336,7 @@ async function refresh(quiet) {
   try {
     const t = todayDay(), shown = monday(t) + 7 * ui.weekOff;
     const want = new Set([monday(t) - 14, monday(t) - 7, monday(t), monday(t) + 7, shown].map(tabOf));
-    const res = await call({ op: "load", tabs: [...want] });
+    const res = await call({ op: "load", tabs: [...want], tz: Intl.DateTimeFormat().resolvedOptions().timeZone });
     if (res.auth) return showLogin("Please log in again.");
     if (!res.ok) throw new Error(res.error);
     if (sending || queue.length) { /* changes still going out: keep them on top of the fresh read */ }
@@ -325,7 +357,7 @@ async function loadWeek(day) {   // a week that is not read yet, when paging the
 function todayList() {
   const t = todayDay(), mon = monday(t), all = Object.values(tasks);
   const late = x => t - x.day > 14;
-  const open = all.filter(x => !x.done && x.day <= t).sort((a, b) => late(a) - late(b) || a.day - b.day || (a.row || 999) - (b.row || 999));
+  const open = all.filter(x => !x.done && x.day <= t).sort((a, b) => late(a) - late(b) || (a.rank || 1e6) - (b.rank || 1e6) || a.day - b.day || (a.row || 999) - (b.row || 999));
   const fromInbox = asks.filter(a => (a.dec === "Today" || a.dec === "Done") && a.status !== "Triaged").map(a => ({ id: "ask#" + a.row, ask: a, name: a.ask, day: t, done: a.dec === "Done", src: a.from, link: a.link }));
   const done = all.filter(x => x.done && ((x.day <= t && x.day >= mon) || ui.doneAt[x.id]));
   const openAll = [...fromInbox.filter(x => !x.done), ...open];
@@ -334,15 +366,21 @@ function todayList() {
 }
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
-function taskHTML(x) {
+const UP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg>';
+const DOWN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
+// arrows: undefined (no arrows), or { up, down } saying which can move
+function taskHTML(x, arrows) {
   const t = todayDay(), lateBy = !x.done && x.day < t ? t - x.day : 0, bits = [];
-  if (x.src) bits.push(esc(x.src));
+  if (isFinite(x.day)) bits.push('<span class="due">Due ' + esc(nice(x.day)) + "</span>");
   if (lateBy) bits.push('<span class="late">' + (lateBy === 1 ? "1 day late" : lateBy + " days late") + "</span>");
+  if (x.src) bits.push(esc(x.src));
   if (x.link) bits.push('<a href="' + esc(x.link) + '" target="_blank" rel="noopener">Open mail</a>');
+  const arrowBtns = arrows ? '<button class="arrow' + (arrows.up ? "" : " off") + '" data-act="up" aria-label="Move up">' + UP + "</button>" +
+    '<button class="arrow' + (arrows.down ? "" : " off") + '" data-act="down" aria-label="Move down">' + DOWN + "</button>" : "";
   return '<li class="task' + (x.done ? " done" : "") + '" data-id="' + esc(x.id) + '"><div class="top"><div class="body">' +
     '<div class="name">' + esc(x.name) + "</div>" + (bits.length ? '<div class="meta">' + bits.join(" · ") + "</div>" : "") + "</div>" +
     '<button class="check" data-act="done" aria-label="' + (x.done ? "Mark not done" : "Done") + '"><span class="ring">' + CHECK + "</span></button></div>" +
-    '<div class="acts"><button class="move" data-act="tomorrow">Tomorrow</button><button class="move" data-act="snooze">Snooze 2d</button><button class="move" data-act="inbox">Inbox</button></div></li>';
+    '<div class="acts"><button data-act="tomorrow">Tomorrow</button><button data-act="snooze">Snooze 2d</button><button class="inbox" data-act="inbox">Inbox</button>' + arrowBtns + "</div></li>";
 }
 function render() {
   const t = todayDay(), view = document.getElementById("view"), title = document.getElementById("title");
@@ -353,7 +391,9 @@ function render() {
   if (ui.view === "today") {
     const { open, done } = todayList();
     title.textContent = open.length ? open.length + " to do today" : "All done";
-    view.innerHTML = open.length + done.length ? "<ul>" + open.map(taskHTML).join("") + done.map(taskHTML).join("") + "</ul>"
+    const movable = open.filter(x => !x.ask);
+    const arrowsOf = x => { if (x.ask) return undefined; const i = movable.indexOf(x); return { up: i > 0, down: i < movable.length - 1 }; };
+    view.innerHTML = open.length + done.length ? "<ul>" + open.map(x => taskHTML(x, arrowsOf(x))).join("") + done.map(x => taskHTML(x)).join("") + "</ul>"
       : '<div class="empty"><b>Nothing due</b>' + (waiting.length ? waiting.length + " asks to triage in the Inbox" : "Inbox clear too") + "</div>";
   } else if (ui.view === "week") {
     const mon = monday(t) + 7 * ui.weekOff, pick = ui.pick ?? (ui.weekOff ? mon : t), all = Object.values(tasks);
@@ -367,10 +407,11 @@ function render() {
       '<div class="strip">' + [0, 1, 2, 3, 4, 5, 6].map(i => { const d = mon + i, open = per(d).filter(x => !x.done).length;
         return '<button class="day' + (d === t ? " today" : "") + (d === pick ? " on" : "") + '" data-pick="' + d + '"><span class="wd">' + fmt(d, { weekday: "narrow" }) + '</span><span class="n">' + partsOf(d).n + '</span><span class="dots">' + (open ? open : "") + "</span></button>"; }).join("") + "</div>" +
       "<h2>" + esc(nice(pick)) + " · " + (left ? left + " to do" : list.length ? "All done" : "Nothing planned") + "</h2>" +
-      (list.length ? "<ul>" + list.map(taskHTML).join("") + "</ul>" : "");
+      (list.length ? "<ul>" + list.map(x => taskHTML(x)).join("") + "</ul>" : "");
   } else {
     title.textContent = waiting.length ? waiting.length + " to triage" : "Inbox";
     view.innerHTML = waiting.length ? waiting.map(a => '<div class="ask" data-ask="' + (a.row || "t:" + a.tmp) + '"><div class="from">' + esc(a.from) + (a.src ? " · " + esc(a.src) : "") + "</div>" +
+      (a.note ? '<div class="note' + (/^Previously due/.test(a.note) ? " prev" : "") + '">' + esc(a.note) + "</div>" : "") +
       '<div class="text">' + (a.link ? '<a href="' + esc(a.link) + '" target="_blank" rel="noopener">' + esc(a.ask) + "</a>" : esc(a.ask)) + "</div>" +
       '<div class="choices">' + ["Today", "Tomorrow", "Snooze", "Ignore", "Done"].map(d => '<button data-d="' + d + '"' + (a.sugg === d ? ' class="sugg"' : "") + ">" + (d === "Snooze" ? "Snooze 2d" : d) + "</button>").join("") + "</div></div>").join("")
       : '<div class="empty"><b>Inbox clear</b>New asks from mail and Slack land here</div>';
@@ -415,6 +456,13 @@ document.getElementById("view").addEventListener("click", e => {
     change({ k: "inbox", tmp, name: x.name, link: x.link || "", added: ymd(t) });
     change({ k: "remove", ref });
     toast("Moved to the Inbox");
+    return;
+  }
+  if (kind === "up" || kind === "down") {   // reorder today's open tasks; the order is saved in column J of the sheet
+    const list = todayList().open.filter(y => !y.ask), i = list.indexOf(x), j = i + (kind === "up" ? -1 : 1);
+    if (i < 0 || j < 0 || j >= list.length) return;
+    [list[i], list[j]] = [list[j], list[i]];
+    change({ k: "order", items: list.map((y, n) => ({ ref: y.tmp && !made[y.tmp] ? { tmp: y.tmp, name: y.name } : { tab: y.tab, row: y.row, name: y.name }, rank: n + 1 })) });
     return;
   }
   if (kind === "done") {
