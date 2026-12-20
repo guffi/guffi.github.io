@@ -433,15 +433,26 @@ document.getElementById("addbar").addEventListener("submit", e => { e.preventDef
 // Voice: Safari's speech recognition fills the box and adds the task when you stop talking.
 const Rec = window.SpeechRecognition || window.webkitSpeechRecognition, mic = document.getElementById("mic");
 let rec = null;
+// iPhone Home Screen apps get no speech recognition from iOS, so there (and wherever it fails) the button opens the keyboard,
+// whose own mic dictates into the box.
+const standalone = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
+let speechBroken = store.get("speechBroken", false);
+function keyboardMic(why) { input.focus(); toast((why ? why + " " : "") + "Tap the 🎤 on your keyboard, speak, then tap ↑"); }
 mic.addEventListener("click", () => {
-  if (!Rec) { input.focus(); toast("Tap the mic on your keyboard to dictate"); return; }
+  if (!Rec || standalone || speechBroken) { keyboardMic(); return; }
   if (rec) { rec.stop(); return; }
-  rec = new Rec(); rec.lang = "en-US"; rec.interimResults = true; rec.continuous = false;
-  let heard = "";
+  rec = new Rec(); rec.lang = navigator.language || "en-US"; rec.interimResults = true; rec.continuous = false;
+  let heard = "", failed = "";
   rec.onresult = ev => { heard = [...ev.results].map(r => r[0].transcript).join(" "); input.value = heard; preview(); };
-  rec.onerror = ev => { if (ev.error === "not-allowed" || ev.error === "service-not-allowed") toast("Allow the microphone for this site, or use the keyboard mic"); };
-  rec.onend = () => { mic.classList.remove("on"); rec = null; if (heard.trim() && add(heard)) { input.value = ""; preview(); } };
-  mic.classList.add("on"); try { rec.start(); } catch { mic.classList.remove("on"); rec = null; }
+  rec.onerror = ev => { failed = ev.error || "error"; };
+  rec.onend = () => {
+    mic.classList.remove("on"); rec = null;
+    if (heard.trim()) { if (add(heard)) { input.value = ""; preview(); } return; }
+    if (failed && failed !== "no-speech" && failed !== "aborted") { speechBroken = true; store.set("speechBroken", true); toast("Voice isn't available here. Tap the box, then the 🎤 on your keyboard"); }
+    else toast("Didn't catch that. Tap the mic and try again");
+  };
+  mic.classList.add("on");
+  try { rec.start(); } catch { mic.classList.remove("on"); rec = null; speechBroken = true; store.set("speechBroken", true); keyboardMic(); }
 });
 
 // ---------- Little things ----------
