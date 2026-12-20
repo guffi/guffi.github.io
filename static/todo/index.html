@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="robots" content="noindex, nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="To Do">
+<meta name="theme-color" content="#132D77">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>To Do</title>
+<style>
+:root {
+  --ground: #132D77; --well: #0E2363; --line: rgba(255,255,255,.13); --ink: #fff; --gray: rgba(255,255,255,.72);
+  --dim: rgba(255,255,255,.5); --accent: #F6DA6F; --deep: #14245C;
+  --top: env(safe-area-inset-top); --bottom: env(safe-area-inset-bottom);
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; background: var(--ground); color: var(--ink); }
+body { font: 17px/1.3 ui-rounded, "SF Pro Rounded", system-ui, -apple-system, sans-serif; -webkit-font-smoothing: antialiased; overscroll-behavior-y: contain; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+input { font: inherit; }
+.hidden { display: none !important; }
+
+#app { min-height: 100dvh; padding: calc(var(--top) + 12px) 20px calc(var(--bottom) + 96px); max-width: 640px; margin: 0 auto; }
+header { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+header h1 { font-size: 30px; font-weight: 700; margin: 0; flex: 1; letter-spacing: -.3px; }
+#sync { font-size: 13px; color: var(--dim); }
+#sync.bad { color: var(--accent); }
+.icon-btn { width: 40px; height: 40px; border-radius: 20px; display: grid; place-items: center; color: var(--gray); }
+.icon-btn:active { background: var(--well); }
+.icon-btn svg { width: 22px; height: 22px; }
+#refresh.spin svg { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+nav { display: flex; gap: 6px; background: var(--well); border-radius: 14px; padding: 4px; margin-bottom: 14px; }
+nav button { flex: 1; height: 38px; border-radius: 10px; font-weight: 600; font-size: 16px; color: var(--gray); }
+nav button.on { background: var(--ground); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+.badge { display: inline-block; min-width: 20px; padding: 0 6px; margin-left: 4px; border-radius: 10px; background: var(--accent); color: var(--deep); font-size: 13px; line-height: 20px; }
+
+.week-head { display: flex; align-items: center; gap: 4px; margin: 2px 0 8px; }
+.week-head .title { flex: 1; text-align: center; font-weight: 600; font-size: 18px; }
+.strip { display: grid; grid-template-columns: repeat(7, 1fr); margin-bottom: 14px; }
+.day { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 0; border-radius: 12px; }
+.day .wd { font-size: 13px; color: var(--dim); }
+.day .n { font-weight: 700; font-size: 16px; width: 32px; height: 26px; line-height: 26px; text-align: center; border-radius: 13px; }
+.day .dots { font-size: 11px; color: var(--gray); height: 14px; }
+.day.today .wd { color: var(--accent); font-weight: 700; }
+.day.on .n { background: var(--accent); color: var(--deep); }
+
+h2 { font-size: 17px; font-weight: 600; margin: 4px 0 2px; color: var(--gray); }
+ul { list-style: none; margin: 0; padding: 0; }
+.task { padding: 12px 0 10px; border-bottom: 1px solid var(--line); will-change: transform; }
+.task .name { font-weight: 700; font-size: 17px; overflow-wrap: anywhere; }
+.task .name a { color: inherit; text-decoration: none; }
+.task.done .name { color: var(--dim); text-decoration: line-through; text-decoration-thickness: 1.5px; }
+.task .meta { font-size: 14px; color: var(--gray); margin-top: 2px; }
+.task .meta .late { color: var(--accent); }
+.task .meta a { color: var(--gray); }
+.acts { display: flex; gap: 6px; margin-top: 6px; margin-left: -10px; }
+.acts button { height: 40px; padding: 0 10px; border-radius: 20px; font-size: 16px; font-weight: 400; display: inline-flex; align-items: center; gap: 8px; }
+.acts button:active { background: var(--well); }
+.acts .move { font-style: italic; color: var(--gray); }
+.ring { width: 22px; height: 22px; border-radius: 11px; border: 2px solid var(--gray); display: inline-grid; place-items: center; }
+.done .ring { background: var(--accent); border-color: var(--accent); }
+.ring svg { width: 14px; height: 14px; color: var(--deep); visibility: hidden; }
+.done .ring svg { visibility: visible; }
+.done .acts .move { visibility: hidden; }
+
+.ask { padding: 14px 0 12px; border-bottom: 1px solid var(--line); }
+.ask .from { font-size: 14px; color: var(--gray); }
+.ask .text { font-weight: 700; font-size: 17px; margin: 3px 0 8px; overflow-wrap: anywhere; }
+.ask .text a { color: inherit; }
+.choices { display: flex; flex-wrap: wrap; gap: 8px; }
+.choices button { height: 36px; padding: 0 14px; border-radius: 18px; background: var(--well); font-size: 15px; }
+.choices button.sugg { background: var(--accent); color: var(--deep); font-weight: 600; }
+.choices button:active { filter: brightness(1.2); }
+
+.empty { text-align: center; color: var(--gray); padding: 48px 0; }
+.empty b { display: block; color: var(--ink); font-size: 24px; margin-bottom: 6px; }
+
+#addbar { position: fixed; left: 0; right: 0; bottom: 0; padding: 10px 12px calc(var(--bottom) + 10px); background: linear-gradient(to top, var(--ground) 75%, rgba(19,45,119,0)); }
+#addbar .inner { max-width: 640px; margin: 0 auto; display: flex; gap: 8px; align-items: center; background: #fff; color: #1A1A1A; border-radius: 26px; padding: 4px 4px 4px 16px; box-shadow: 0 4px 18px rgba(0,0,0,.3); }
+#addbar input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: #1A1A1A; font-size: 17px; height: 44px; }
+#chip { font-size: 13px; font-weight: 600; background: #E8EDFB; color: #2046B4; border-radius: 12px; padding: 4px 8px; white-space: nowrap; }
+#mic, #send { width: 44px; height: 44px; border-radius: 22px; display: grid; place-items: center; flex: none; }
+#mic { color: #2046B4; }
+#mic svg, #send svg { width: 22px; height: 22px; }
+#mic.on { background: #E5484D; color: #fff; animation: pulse 1.2s ease-in-out infinite; }
+@keyframes pulse { 50% { box-shadow: 0 0 0 8px rgba(229,72,77,.25); } }
+#send { background: #2046B4; color: #fff; }
+#send:disabled { background: #C9D3EF; }
+
+#toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--bottom) + 78px); background: #0B1A47; color: #fff; padding: 10px 14px; border-radius: 14px; font-size: 15px; display: flex; gap: 14px; align-items: center; box-shadow: 0 4px 16px rgba(0,0,0,.35); max-width: calc(100% - 32px); }
+#toast button { color: var(--accent); font-weight: 700; }
+
+#login { min-height: 100dvh; display: grid; place-items: center; padding: 24px; }
+#login form { width: 100%; max-width: 360px; display: grid; gap: 12px; }
+#login h1 { font-size: 30px; margin: 0 0 4px; }
+#login p { color: var(--gray); margin: 0 0 6px; font-size: 15px; }
+#login input { height: 48px; border-radius: 12px; border: 0; padding: 0 14px; font-size: 17px; }
+#login .go { height: 48px; border-radius: 12px; background: var(--accent); color: var(--deep); font-weight: 700; }
+#login .err { color: var(--accent); min-height: 20px; font-size: 15px; }
+.sr { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+</style>
+</head>
+<body>
+
+<div id="login" class="hidden">
+  <form id="loginForm" autocomplete="on">
+    <h1>To Do</h1>
+    <p id="loginNote">Enter your password.</p>
+    <input class="sr" type="text" name="username" autocomplete="username" value="gs-todo" tabindex="-1" aria-hidden="true">
+    <input id="apiInput" class="hidden" type="url" placeholder="Connection link (…/exec)" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <input id="pwInput" type="password" name="password" autocomplete="current-password" placeholder="Password" required>
+    <button class="go" type="submit">Unlock</button>
+    <div class="err" id="loginErr"></div>
+  </form>
+</div>
+
+<div id="app" class="hidden">
+  <header>
+    <h1 id="title">Today</h1>
+    <span id="sync"></span>
+    <button class="icon-btn" id="refresh" aria-label="Refresh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5"/></svg></button>
+  </header>
+  <nav>
+    <button data-view="today" class="on">Today</button>
+    <button data-view="week">Week</button>
+    <button data-view="inbox">Inbox<span class="badge hidden" id="inboxCount"></span></button>
+  </nav>
+  <main id="view"></main>
+</div>
+
+<form id="addbar" class="hidden" autocomplete="off">
+  <div class="inner">
+    <input id="addInput" type="text" placeholder="New task, e.g. Call Andi Friday" enterkeyhint="done" autocapitalize="sentences">
+    <span id="chip" class="hidden"></span>
+    <button type="button" id="mic" aria-label="Speak a task"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+    <button type="submit" id="send" aria-label="Add task" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+  </div>
+</form>
+
+<div id="toast" class="hidden"></div>
+
+<script>
+"use strict";
+// The backend is a Google Apps Script web app on Gudfinnur's own Google account: it holds the password and talks to the sheet.
+const DEFAULT_API = "";
+
+// ---------- Dates: whole days since 1970, as the widget counts them ----------
+const DAY = 86400000;
+const dayAt = (y, m, d) => Date.UTC(y, m - 1, d) / DAY;
+const todayDay = () => { const n = new Date(); return dayAt(n.getFullYear(), n.getMonth() + 1, n.getDate()); };
+const partsOf = day => { const d = new Date(day * DAY); return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, n: d.getUTCDate(), weekday: d.getUTCDay() }; };
+const pad = n => String(n).padStart(2, "0");
+const ymd = day => { const p = partsOf(day); return p.year + "-" + pad(p.month) + "-" + pad(p.n); };
+const fmt = (day, o) => new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", ...o }).format(new Date(day * DAY));
+const dated = day => fmt(day, { weekday: "short" }) + " " + ymd(day);   // as the sheet writes its Do date: "Mon 2026-12-21"
+const nice = day => fmt(day, { weekday: "short", day: "numeric", month: "short" });
+const monday = day => day - (partsOf(day).weekday + 6) % 7;
+const weekNumber = day => { const th = monday(day) + 3; return 1 + Math.floor((th - dayAt(partsOf(th).year, 1, 1)) / 7); };
+const tabOf = day => partsOf(monday(day) + 3).year + "-W" + pad(weekNumber(day));
+const dayOfText = s => { const m = String(s).match(/(\d{4})-(\d{2})-(\d{2})/); return m ? dayAt(+m[1], +m[2], +m[3]) : NaN; };
+
+// ---------- Quick add: "Call Andi on Friday" → task "Call Andi", due Friday ----------
+const WEEKDAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+const NUMS = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+function parseAdd(text, today) {
+  let s = " " + text + " ", day = null;
+  const take = (re, f) => { if (day !== null) return; const m = s.match(re); if (!m) return; const d = f(m); if (d === null || isNaN(d)) return; day = d; s = s.slice(0, m.index) + " " + s.slice(m.index + m[0].length); };
+  const pre = "(?:\\s(?:by|on|due|for|this|next|until))?";
+  take(new RegExp(pre + "\\s(?:the\\s)?day after tomorrow(?=[\\s.,!?])", "i"), () => today + 2);
+  take(new RegExp(pre + "\\s(?:today|tonight)(?=[\\s.,!?])", "i"), () => today);
+  take(new RegExp(pre + "\\s(?:tomorrow|tmrw|tmr)(?=[\\s.,!?])", "i"), () => today + 1);
+  take(/\sin\s(\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten)\s(days?|weeks?)(?=[\s.,!?])/i, m => { const n = +m[1] || NUMS[m[1].toLowerCase()]; return today + n * (/^w/i.test(m[2]) ? 7 : 1); });
+  take(new RegExp("(?:\\s(?:by|for))?\\snext week(?=[\\s.,!?])", "i"), () => monday(today) + 7);
+  take(new RegExp(pre + "\\s(\\d{1,2})(?:st|nd|rd|th)?\\s(?:of\\s)?(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\\.?(?=[\\s.,!?])", "i"), m => dateIn(+m[1], MONTHS.indexOf(m[2].slice(0, 3).toLowerCase()) + 1, today));
+  take(new RegExp(pre + "\\s(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\\.?\\s(\\d{1,2})(?:st|nd|rd|th)?(?=[\\s.,!?])", "i"), m => dateIn(+m[2], MONTHS.indexOf(m[1].slice(0, 3).toLowerCase()) + 1, today));
+  take(new RegExp(pre + "\\s(\\d{1,2})[/.](\\d{1,2})(?=[\\s,!?]|\\.\\s)", "i"), m => dateIn(+m[1], +m[2], today));
+  take(new RegExp("(?:\\s(?:by|on|due|for|this|next|until))?\\s(sunday|monday|tuesday|wednesday|thursday|friday|saturday|sun|mon|tue|tues|wed|thu|thur|thurs|fri|sat)(?=[\\s.,!?])", "i"), m => {
+    const want = WEEKDAYS.indexOf(m[1].slice(0, 3).toLowerCase()); let d = today + 1; while (partsOf(d).weekday !== want) d++; return d; });
+  const name = s.replace(/\s+/g, " ").trim().replace(/[\s,.;:–-]+$/, "").replace(/^[\s,.;:–-]+/, "");
+  return { name: name ? name[0].toUpperCase() + name.slice(1) : "", day };
+}
+function dateIn(n, month, today) {
+  if (!(month >= 1 && month <= 12 && n >= 1 && n <= 31)) return null;
+  const y = partsOf(today).year; let d = dayAt(y, month, n);
+  if (partsOf(d).n !== n) return null;
+  if (d < today - 7) d = dayAt(y + 1, month, n);   // a date a while back means next year's
+  return d;
+}
+
+// ---------- Storage ----------
+const store = {
+  get(k, f) { try { const v = localStorage.getItem("gs." + k); return v === null ? f : JSON.parse(v); } catch { return f; } },
+  set(k, v) { try { localStorage.setItem("gs." + k, JSON.stringify(v)); } catch {} },
+  del(k) { try { localStorage.removeItem("gs." + k); } catch {} },
+};
+let API = DEFAULT_API || store.get("api", "");
+let TOKEN = store.get("token", "");
+
+// ---------- State ----------
+// tabs: { "2026-W51": [[done, name, date, bucket, owner, source, link, added, notes], ...] | null }, inbox: Inbox rows.
+let S = store.get("cache", { tabs: {}, inbox: [], at: 0 });
+let queue = store.get("queue", []);            // changes on their way to the sheet, oldest first
+let made = store.get("made", {});              // tmp id of a task added here → its row in the sheet, once known
+let ui = { view: "today", weekOff: 0, pick: null, doneAt: store.get("doneAt", {}) };
+let tasks = {}, asks = [];
+
+function build() {
+  tasks = {};
+  for (const [tab, rows] of Object.entries(S.tabs)) (rows || []).forEach((x, i) => {
+    const name = String(x[1] || "").trim(); if (!name) return;
+    const id = tab + "#" + (i + 2);
+    tasks[id] = { id, tab, row: i + 2, name, day: dayOfText(x[2]), done: String(x[0]).toUpperCase() === "TRUE", src: String(x[5] || ""), link: goodLink(x[6]) };
+  });
+  asks = (S.inbox || []).map((x, i) => ({ row: i + 2, id: String(x[0] || "").trim(), src: String(x[2] || ""), from: String(x[3] || ""), ask: String(x[4] || "").trim(), link: goodLink(x[5]), sugg: String(x[6] || ""), dec: String(x[7] || ""), status: String(x[10] || "") })).filter(a => a.id && a.ask);
+  for (const op of queue) apply(op);
+}
+const goodLink = u => (/^https:\/\/mail\.google\.com\/\S*$/.test(String(u || "").trim()) ? String(u).trim() : "");
+const refId = r => (r.tmp ? (made[r.tmp] ? made[r.tmp].tab + "#" + made[r.tmp].row : "tmp:" + r.tmp) : r.tab + "#" + r.row);
+
+function apply(op) {
+  if (op.k === "add") {
+    const id = refId({ tmp: op.tmp });
+    if (!tasks[id]) tasks[id] = { id, tmp: op.tmp, tab: op.tab, row: made[op.tmp]?.row || null, name: op.name, day: op.day, done: false, src: "App", link: "" };
+  } else if (op.k === "remove") { delete tasks[refId(op.ref)]; }
+  else if (op.k === "done" || op.k === "move") {
+    const t = tasks[refId(op.ref)]; if (!t) return;
+    if (op.k === "done") t.done = op.value; else t.day = op.day;
+  } else if (op.k === "decide") {
+    const a = asks.find(y => y.row === op.row && y.id === op.id); if (a) a.dec = op.d;
+  }
+}
+
+// ---------- Talking to the backend ----------
+async function call(body) {
+  const r = await fetch(API, { method: "POST", body: JSON.stringify({ ...body, token: TOKEN }), redirect: "follow" });
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  return r.json();
+}
+let sending = false, failures = 0;
+async function pump() {
+  if (sending || !queue.length || !API || !TOKEN) { status(); return; }
+  sending = true; status();
+  try {
+    while (queue.length) {
+      const op = queue[0], body = wire(op);
+      if (!body) { queue.shift(); continue; }
+      const res = await call(body);
+      if (res.auth) { showLogin("Please log in again."); break; }
+      if (op.k === "add" && res.ok) { made[op.tmp] = { tab: res.tab, row: res.row }; store.set("made", made); rekey(op.tmp); }
+      if (!res.ok && !res.gone) throw new Error(res.error || "Save failed");
+      if (!res.ok && res.gone) toast(res.error || "That task moved in the sheet. Refreshed.");
+      queue.shift(); store.set("queue", queue); failures = 0;
+      if (!res.ok && res.gone) { sending = false; return refresh(); }
+    }
+  } catch (e) {
+    failures++; setTimeout(pump, Math.min(30000, 2000 * failures));
+  }
+  sending = false; status();
+}
+function wire(op) {
+  const at = r => (r.tmp ? made[r.tmp] && { tab: made[r.tmp].tab, row: made[r.tmp].row } : { tab: r.tab, row: r.row });
+  if (op.k === "add") return { op: "add", tab: op.tab, name: op.name, date: dated(op.day), added: op.added };
+  if (op.k === "decide") return { op: "decide", row: op.row, id: op.id, d: op.d, until: op.until || "" };
+  const where = at(op.ref); if (!where) return null;
+  if (op.k === "done") return { op: "done", ...where, name: op.ref.name, value: op.value };
+  if (op.k === "move") return { op: "move", ...where, name: op.ref.name, date: dated(op.day) };
+  if (op.k === "remove") return { op: "remove", ...where, name: op.ref.name };
+}
+function rekey(tmp) {   // a task added here now has its row: give it its real id
+  const old = tasks["tmp:" + tmp]; if (!old) return;
+  delete tasks["tmp:" + tmp]; old.id = made[tmp].tab + "#" + made[tmp].row; old.row = made[tmp].row; tasks[old.id] = old;
+  if (ui.doneAt["tmp:" + tmp]) { ui.doneAt[old.id] = ui.doneAt["tmp:" + tmp]; delete ui.doneAt["tmp:" + tmp]; }
+  render();
+}
+function change(op) { queue.push(op); store.set("queue", queue); apply(op); render(); pump(); }
+
+async function refresh(quiet) {
+  if (!API || !TOKEN) return;
+  const btn = document.getElementById("refresh"); btn.classList.add("spin");
+  try {
+    const t = todayDay(), shown = monday(t) + 7 * ui.weekOff;
+    const want = new Set([monday(t) - 14, monday(t) - 7, monday(t), monday(t) + 7, shown].map(tabOf));
+    const res = await call({ op: "load", tabs: [...want] });
+    if (res.auth) return showLogin("Please log in again.");
+    if (!res.ok) throw new Error(res.error);
+    if (sending || queue.length) { /* changes still going out: keep them on top of the fresh read */ }
+    S = { tabs: { ...S.tabs, ...res.tabs }, inbox: res.inbox, at: Date.now() };
+    for (const k of Object.keys(S.tabs)) if (!want.has(k) && k !== tabOf(shown)) delete S.tabs[k];
+    // tasks added here and already in the sheet need no tmp copy any more
+    for (const [tmp, w] of Object.entries(made)) if (!queue.some(o => o.tmp === tmp || o.ref?.tmp === tmp)) delete made[tmp];
+    store.set("made", made); store.set("cache", S); build(); render();
+  } catch (e) { if (!quiet) toast("Couldn't reach the sheet. Showing what's saved here."); }
+  finally { btn.classList.remove("spin"); status(); }
+}
+async function loadWeek(day) {   // a week that is not read yet, when paging the Week view
+  const tab = tabOf(day); if (tab in S.tabs) return;
+  try { const res = await call({ op: "load", tabs: [tab] }); if (res.ok) { S.tabs[tab] = res.tabs[tab]; S.inbox = res.inbox; build(); render(); } } catch {}
+}
+
+// ---------- What shows ----------
+function todayList() {
+  const t = todayDay(), mon = monday(t), all = Object.values(tasks);
+  const late = x => t - x.day > 14;
+  const open = all.filter(x => !x.done && x.day <= t).sort((a, b) => late(a) - late(b) || a.day - b.day || (a.row || 999) - (b.row || 999));
+  const fromInbox = asks.filter(a => (a.dec === "Today" || a.dec === "Done") && a.status !== "Triaged").map(a => ({ id: "ask#" + a.row, ask: a, name: a.ask, day: t, done: a.dec === "Done", src: a.from, link: a.link }));
+  const done = all.filter(x => x.done && ((x.day <= t && x.day >= mon) || ui.doneAt[x.id]));
+  const openAll = [...fromInbox.filter(x => !x.done), ...open];
+  const doneAll = [...fromInbox.filter(x => x.done), ...done].sort((a, b) => (ui.doneAt[a.id] || 0) - (ui.doneAt[b.id] || 0));
+  return { open: openAll, done: doneAll };
+}
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+function taskHTML(x) {
+  const t = todayDay(), lateBy = !x.done && x.day < t ? t - x.day : 0, bits = [];
+  if (x.src) bits.push(esc(x.src));
+  if (lateBy) bits.push('<span class="late">' + (lateBy === 1 ? "1 day late" : lateBy + " days late") + "</span>");
+  if (x.link) bits.push('<a href="' + esc(x.link) + '" target="_blank" rel="noopener">Open mail</a>');
+  return '<li class="task' + (x.done ? " done" : "") + '" data-id="' + esc(x.id) + '">' +
+    '<div class="name">' + esc(x.name) + "</div>" + (bits.length ? '<div class="meta">' + bits.join(" · ") + "</div>" : "") +
+    '<div class="acts"><button data-act="done"><span class="ring">' + CHECK + "</span>" + (x.done ? "Done" : "Done") + "</button>" +
+    '<button class="move" data-act="tomorrow">Tomorrow</button><button class="move" data-act="snooze">Snooze 2d</button></div></li>';
+}
+function render() {
+  const t = todayDay(), view = document.getElementById("view"), title = document.getElementById("title");
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.view === ui.view));
+  const waiting = asks.filter(a => a.status === "New" && !a.dec);
+  const badge = document.getElementById("inboxCount"); badge.textContent = waiting.length; badge.classList.toggle("hidden", !waiting.length);
+  const before = positions();
+  if (ui.view === "today") {
+    const { open, done } = todayList();
+    title.textContent = open.length ? open.length + " to do today" : "All done";
+    view.innerHTML = open.length + done.length ? "<ul>" + open.map(taskHTML).join("") + done.map(taskHTML).join("") + "</ul>"
+      : '<div class="empty"><b>Nothing due</b>' + (waiting.length ? waiting.length + " asks to triage in the Inbox" : "Inbox clear too") + "</div>";
+  } else if (ui.view === "week") {
+    const mon = monday(t) + 7 * ui.weekOff, pick = ui.pick ?? (ui.weekOff ? mon : t), all = Object.values(tasks);
+    const per = d => all.filter(x => x.day === d);
+    const list = per(pick).sort((a, b) => a.done - b.done || (ui.doneAt[a.id] || 0) - (ui.doneAt[b.id] || 0));
+    const left = list.filter(x => !x.done).length;
+    title.textContent = ui.weekOff ? nice(mon) + " – " + nice(mon + 6) : "This week";
+    view.innerHTML = '<div class="week-head"><button class="icon-btn" data-week="-1" aria-label="Previous week"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg></button>' +
+      '<div class="title">Week ' + weekNumber(mon) + "</div>" +
+      '<button class="icon-btn" data-week="1" aria-label="Next week"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg></button></div>' +
+      '<div class="strip">' + [0, 1, 2, 3, 4, 5, 6].map(i => { const d = mon + i, open = per(d).filter(x => !x.done).length;
+        return '<button class="day' + (d === t ? " today" : "") + (d === pick ? " on" : "") + '" data-pick="' + d + '"><span class="wd">' + fmt(d, { weekday: "narrow" }) + '</span><span class="n">' + partsOf(d).n + '</span><span class="dots">' + (open ? open : "") + "</span></button>"; }).join("") + "</div>" +
+      "<h2>" + esc(nice(pick)) + " · " + (left ? left + " to do" : list.length ? "All done" : "Nothing planned") + "</h2>" +
+      (list.length ? "<ul>" + list.map(taskHTML).join("") + "</ul>" : "");
+  } else {
+    title.textContent = waiting.length ? waiting.length + " to triage" : "Inbox";
+    view.innerHTML = waiting.length ? waiting.map(a => '<div class="ask" data-ask="' + a.row + '"><div class="from">' + esc(a.from) + (a.src ? " · " + esc(a.src) : "") + "</div>" +
+      '<div class="text">' + (a.link ? '<a href="' + esc(a.link) + '" target="_blank" rel="noopener">' + esc(a.ask) + "</a>" : esc(a.ask)) + "</div>" +
+      '<div class="choices">' + ["Today", "Tomorrow", "Snooze", "Ignore", "Done"].map(d => '<button data-d="' + d + '"' + (a.sugg === d ? ' class="sugg"' : "") + ">" + (d === "Snooze" ? "Snooze 2d" : d) + "</button>").join("") + "</div></div>").join("")
+      : '<div class="empty"><b>Inbox clear</b>New asks from mail and Slack land here</div>';
+  }
+  animate(before); preview();
+}
+// Rows glide to their new place (a ticked task sinks to the bottom).
+function positions() { const m = {}; document.querySelectorAll("[data-id]").forEach(el => { m[el.dataset.id] = el.getBoundingClientRect().top; }); return m; }
+function animate(before) {
+  document.querySelectorAll("[data-id]").forEach(el => {
+    const was = before[el.dataset.id]; if (was === undefined) return;
+    const dy = was - el.getBoundingClientRect().top; if (!dy) return;
+    el.style.transition = "none"; el.style.transform = "translateY(" + dy + "px)";
+    requestAnimationFrame(() => { el.style.transition = "transform .28s cubic-bezier(.2,.8,.2,1)"; el.style.transform = ""; });
+  });
+}
+
+// ---------- Taps ----------
+document.getElementById("view").addEventListener("click", e => {
+  const t = todayDay();
+  const week = e.target.closest("[data-week]");
+  if (week) { ui.weekOff = Math.max(-8, Math.min(12, ui.weekOff + +week.dataset.week)); ui.pick = null; render(); loadWeek(monday(t) + 7 * ui.weekOff); return; }
+  const pick = e.target.closest("[data-pick]"); if (pick) { ui.pick = +pick.dataset.pick; render(); return; }
+  const choice = e.target.closest("[data-d]");
+  if (choice) { const row = +choice.closest("[data-ask]").dataset.ask, a = asks.find(y => y.row === row), d = choice.dataset.d;
+    if (a) { change({ k: "decide", row, id: a.id, d, until: d === "Snooze" ? dated(t + 2) : "" }); toast({ Today: "Added to today", Tomorrow: "Back tomorrow", Snooze: "Snoozed to " + nice(t + 2), Ignore: "Ignored", Done: "Marked done" }[d]); } return; }
+  const act = e.target.closest("[data-act]"); if (!act) return;
+  const id = act.closest("[data-id]").dataset.id, kind = act.dataset.act;
+  if (id.startsWith("ask#")) {   // a task that came from the Inbox
+    const a = asks.find(y => y.row === +id.slice(4)); if (!a) return;
+    const d = kind === "done" ? (a.dec === "Done" ? "Today" : "Done") : kind === "tomorrow" ? "Tomorrow" : "Snooze";
+    if (d === "Done") { ui.doneAt[id] = Date.now(); store.set("doneAt", ui.doneAt); }
+    change({ k: "decide", row: a.row, id: a.id, d, until: d === "Snooze" ? dated(t + 2) : "" });
+    if (kind !== "done") toast(d === "Tomorrow" ? "Moved to tomorrow" : "Snoozed to " + nice(t + 2));
+    return;
+  }
+  const x = tasks[id]; if (!x) return;
+  const ref = x.tmp && !made[x.tmp] ? { tmp: x.tmp, name: x.name } : { tab: x.tab, row: x.row, name: x.name };
+  if (kind === "done") {
+    if (!x.done) ui.doneAt[id] = Date.now(); else delete ui.doneAt[id];
+    store.set("doneAt", ui.doneAt);
+    change({ k: "done", ref, value: !x.done });
+  } else {
+    const to = t + (kind === "tomorrow" ? 1 : 2);
+    change({ k: "move", ref, day: to }); toast((kind === "tomorrow" ? "Moved to " : "Snoozed to ") + nice(to));
+  }
+});
+document.querySelector("nav").addEventListener("click", e => { const b = e.target.closest("[data-view]"); if (!b) return; ui.view = b.dataset.view; ui.weekOff = 0; ui.pick = null; render(); window.scrollTo(0, 0); });
+document.getElementById("refresh").addEventListener("click", () => refresh());
+
+// ---------- Adding ----------
+const input = document.getElementById("addInput"), chip = document.getElementById("chip"), send = document.getElementById("send");
+function defaultDay() { const t = todayDay(); return ui.view === "week" ? (ui.pick ?? (ui.weekOff ? monday(t) + 7 * ui.weekOff : t)) : t; }
+function preview() {
+  const p = parseAdd(input.value, todayDay()), day = p.day ?? defaultDay(), t = todayDay();
+  send.disabled = !p.name;
+  chip.textContent = day === t ? "Today" : day === t + 1 ? "Tomorrow" : nice(day);
+  chip.classList.toggle("hidden", !input.value.trim());
+}
+input.addEventListener("input", preview);
+let lastAdd = null;
+function add(text) {
+  const t = todayDay(), p = parseAdd(text, t); if (!p.name) return false;
+  const day = p.day ?? defaultDay(), tmp = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  change({ k: "add", tmp, tab: tabOf(day), name: p.name, day, added: ymd(t) });
+  lastAdd = { tmp, name: p.name };
+  toast("Added to " + (day === t ? "today" : day === t + 1 ? "tomorrow" : nice(day)), "Undo", () => {
+    const i = queue.findIndex(o => o.k === "add" && o.tmp === tmp);
+    if (i > 0 || (i === 0 && !sending)) { queue.splice(i, 1); store.set("queue", queue); delete tasks["tmp:" + tmp]; render(); }
+    else change({ k: "remove", ref: made[tmp] ? { ...made[tmp], name: p.name } : { tmp, name: p.name } });
+  });
+  return true;
+}
+document.getElementById("addbar").addEventListener("submit", e => { e.preventDefault(); if (add(input.value)) { input.value = ""; preview(); input.focus(); } });
+
+// Voice: Safari's speech recognition fills the box and adds the task when you stop talking.
+const Rec = window.SpeechRecognition || window.webkitSpeechRecognition, mic = document.getElementById("mic");
+let rec = null;
+mic.addEventListener("click", () => {
+  if (!Rec) { input.focus(); toast("Tap the mic on your keyboard to dictate"); return; }
+  if (rec) { rec.stop(); return; }
+  rec = new Rec(); rec.lang = "en-US"; rec.interimResults = true; rec.continuous = false;
+  let heard = "";
+  rec.onresult = ev => { heard = [...ev.results].map(r => r[0].transcript).join(" "); input.value = heard; preview(); };
+  rec.onerror = ev => { if (ev.error === "not-allowed" || ev.error === "service-not-allowed") toast("Allow the microphone for this site, or use the keyboard mic"); };
+  rec.onend = () => { mic.classList.remove("on"); rec = null; if (heard.trim() && add(heard)) { input.value = ""; preview(); } };
+  mic.classList.add("on"); try { rec.start(); } catch { mic.classList.remove("on"); rec = null; }
+});
+
+// ---------- Little things ----------
+let toastTimer;
+function toast(msg, label, fn) {
+  const el = document.getElementById("toast"); el.innerHTML = "<span>" + esc(msg) + "</span>";
+  if (label) { const b = document.createElement("button"); b.textContent = label; b.onclick = () => { el.classList.add("hidden"); fn(); }; el.appendChild(b); }
+  el.classList.remove("hidden"); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.add("hidden"), label ? 5000 : 2200);
+}
+function status() {
+  const el = document.getElementById("sync");
+  el.textContent = queue.length ? (failures ? "Offline · " + queue.length + " to save" : "Saving…") : "";
+  el.classList.toggle("bad", !!failures);
+}
+
+// ---------- Unlock (once per device) ----------
+function showLogin(note) {
+  TOKEN = ""; store.del("token");
+  document.getElementById("app").classList.add("hidden"); document.getElementById("addbar").classList.add("hidden");
+  document.getElementById("login").classList.remove("hidden");
+  document.getElementById("apiInput").classList.toggle("hidden", !!DEFAULT_API);
+  if (API) document.getElementById("apiInput").value = API;
+  document.getElementById("loginNote").textContent = note || (API ? "Enter your password." : "Paste the connection link, then choose a password. The first password you use becomes the password.");
+}
+function showApp() {
+  document.getElementById("login").classList.add("hidden");
+  document.getElementById("app").classList.remove("hidden"); document.getElementById("addbar").classList.remove("hidden");
+  build(); render(); refresh(true); pump();
+}
+document.getElementById("loginForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const err = document.getElementById("loginErr"), url = DEFAULT_API || document.getElementById("apiInput").value.trim();
+  if (!/^https:\/\/script\.google(usercontent)?\.com\/\S+$/.test(url)) { err.textContent = "That link should start with https://script.google.com/"; return; }
+  err.textContent = "Checking…"; API = url;
+  try {
+    const res = await (await fetch(API, { method: "POST", body: JSON.stringify({ op: "login", password: document.getElementById("pwInput").value }) })).json();
+    if (!res.ok) { err.textContent = res.error || "Wrong password"; return; }
+    TOKEN = res.token; store.set("token", TOKEN); if (!DEFAULT_API) store.set("api", API);
+    err.textContent = ""; showApp();
+  } catch { err.textContent = "Couldn't reach the link. Check it and your connection."; }
+});
+
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && TOKEN) { if (Date.now() - (S.at || 0) > 60000) refresh(true); pump(); render(); } });
+setInterval(() => { if (document.visibilityState === "visible" && TOKEN) refresh(true); }, 180000);
+
+if (API && TOKEN) showApp(); else showLogin();
+</script>
+</body>
+</html>

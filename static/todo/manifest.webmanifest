@@ -1,0 +1,13 @@
+{
+  "name": "To Do",
+  "short_name": "To Do",
+  "start_url": "/todo/",
+  "scope": "/todo/",
+  "display": "standalone",
+  "background_color": "#132D77",
+  "theme_color": "#132D77",
+  "icons": [
+    { "src": "icon.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
