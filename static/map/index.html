@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="robots" content="noindex, nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Map">
+<meta name="theme-color" content="#0d2235">
+<link rel="apple-touch-icon" href="/todo/icon.png">
+<title>Map</title>
+<style>
+:root { --deep: #0d2235; --panel: rgba(13, 34, 53, .88); --line: rgba(255,255,255,.12); --text: #f3efe4; --text-2: #b9c3cc; --gold: #f2c14e;
+  --active: #f2c14e; --waiting: #7fb2e5; --new: #ffffff; --due: #ff6b4a; --cold: #8a8f96; --ok: #7bd389;
+  --top: env(safe-area-inset-top); --bottom: env(safe-area-inset-bottom); }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--deep); color: var(--text);
+  font: 15px/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+#scene { position: fixed; inset: 0; touch-action: none; }
+.hidden { display: none !important; }
+
+#hud { position: fixed; left: 0; right: 0; top: 0; padding: calc(var(--top) + 10px) 14px 10px; display: flex; gap: 10px; align-items: flex-start;
+  background: linear-gradient(var(--panel), rgba(13,34,53,0)); pointer-events: none; z-index: 3; }
+#hud > * { pointer-events: auto; }
+.turn { flex: 1; min-width: 0; }
+.turn h1 { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: .2px; }
+.turn .sub { color: var(--text-2); font-size: 13px; margin-top: 1px; }
+.stats { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+.stat { background: rgba(255,255,255,.08); border: 1px solid var(--line); border-radius: 14px; padding: 3px 9px; font-size: 13px; white-space: nowrap; }
+.stat b { font-weight: 700; }
+.stat.due b { color: var(--due); } .stat.cold b { color: var(--cold); } .stat.done b { color: var(--ok); }
+.iconbtn { width: 40px; height: 40px; border-radius: 20px; background: rgba(255,255,255,.1); border: 1px solid var(--line); display: grid; place-items: center; font-size: 17px; }
+.iconbtn.spin { animation: spin 1s linear infinite; } @keyframes spin { to { transform: rotate(360deg); } }
+
+#labels { position: fixed; inset: 0; pointer-events: none; z-index: 2; }
+.rlabel { position: absolute; transform: translate(-50%, -100%); text-align: center; pointer-events: auto; cursor: pointer; white-space: nowrap; }
+.rlabel .n { display: inline-block; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 3px 8px 4px; font-weight: 700; font-size: 13px; }
+.rlabel .bar { height: 4px; margin: 3px auto 0; width: 64px; background: rgba(255,255,255,.18); border-radius: 2px; overflow: hidden; }
+.rlabel .bar i { display: block; height: 100%; background: var(--ok); }
+.rlabel .c { font-size: 11px; color: var(--text-2); font-weight: 500; margin-left: 4px; }
+.rlabel .c.hot { color: var(--due); }
+
+#chips { position: fixed; left: 0; right: 0; bottom: 0; padding: 10px 12px calc(var(--bottom) + 12px); display: flex; gap: 6px; overflow-x: auto; z-index: 3;
+  background: linear-gradient(rgba(13,34,53,0), var(--panel)); scrollbar-width: none; }
+#chips::-webkit-scrollbar { display: none; }
+.chip { flex: none; height: 36px; padding: 0 12px; border-radius: 18px; background: rgba(255,255,255,.1); border: 1px solid var(--line); display: inline-flex; align-items: center; gap: 6px; font-size: 14px; }
+.chip .dot { width: 9px; height: 9px; border-radius: 5px; }
+.chip.on { background: var(--text); color: var(--deep); }
+
+#sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; background: #10283d; border-top: 1px solid var(--line); border-radius: 18px 18px 0 0;
+  padding: 10px 18px calc(var(--bottom) + 18px); max-height: 70vh; overflow-y: auto; transform: translateY(105%); transition: transform .22s ease; box-shadow: 0 -10px 30px rgba(0,0,0,.35); }
+#sheet.open { transform: none; }
+#sheet .grab { width: 38px; height: 5px; border-radius: 3px; background: rgba(255,255,255,.25); margin: 0 auto 12px; }
+#sheet h2 { margin: 0 0 6px; font-size: 20px; line-height: 1.2; }
+.tag { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 10px; margin-right: 6px; color: var(--deep); }
+.kv { margin-top: 12px; }
+.kv div { margin: 6px 0; } .kv span { color: var(--text-2); display: inline-block; min-width: 118px; }
+.next { margin-top: 12px; font-size: 16px; }
+.open-src { display: inline-flex; align-items: center; height: 40px; padding: 0 16px; border-radius: 20px; background: var(--gold); color: var(--deep); font-weight: 700; margin-top: 14px; text-decoration: none; }
+.list { list-style: none; margin: 8px 0 0; padding: 0; }
+.list li { padding: 10px 0; border-top: 1px solid var(--line); display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.list li .sw { width: 10px; height: 10px; border-radius: 5px; margin-top: 6px; flex: none; }
+.list li .t { font-weight: 600; } .list li .m { color: var(--text-2); font-size: 13px; margin-top: 2px; }
+.list li.task { cursor: default; } .list li.task.done .t { text-decoration: line-through; color: var(--text-2); }
+.sec { margin-top: 16px; font-size: 12px; letter-spacing: .6px; text-transform: uppercase; color: var(--text-2); font-weight: 700; }
+
+#login { position: fixed; inset: 0; z-index: 9; display: grid; place-items: center; background: var(--deep); padding: 24px; }
+#login form { width: 100%; max-width: 340px; }
+#login h1 { margin: 0 0 6px; } #login p { color: var(--text-2); margin: 0 0 16px; }
+#login input { width: 100%; height: 48px; border-radius: 12px; border: 1px solid var(--line); background: rgba(255,255,255,.06); color: var(--text); padding: 0 14px; font-size: 17px; }
+#login button { width: 100%; height: 48px; border-radius: 12px; background: var(--gold); color: var(--deep); font-weight: 700; margin-top: 10px; font-size: 17px; }
+#loginErr { color: var(--due); min-height: 20px; margin-top: 8px; }
+#toast { position: fixed; left: 50%; bottom: calc(var(--bottom) + 70px); transform: translateX(-50%); background: var(--panel); border: 1px solid var(--line); padding: 8px 14px; border-radius: 18px; z-index: 8; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+#toast.on { opacity: 1; }
+#nogl { position: fixed; inset: 0; display: grid; place-items: center; padding: 30px; text-align: center; color: var(--text-2); }
+</style>
+<script type="importmap">{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
+</head>
+<body>
+<div id="scene"></div>
+<div id="labels"></div>
+
+<div id="hud" class="hidden">
+  <div class="turn"><h1 id="turnTitle">Map</h1><div class="sub" id="turnSub"></div><div class="stats" id="stats"></div></div>
+  <button class="iconbtn" id="listBtn" aria-label="List of all loops">☰</button>
+  <button class="iconbtn" id="refresh" aria-label="Refresh">↻</button>
+</div>
+<div id="chips" class="hidden"></div>
+
+<div id="sheet" role="dialog" aria-modal="false"><div class="grab"></div><div id="sheetBody"></div></div>
+<div id="toast"></div>
+
+<div id="login" class="hidden">
+  <form id="loginForm">
+    <h1>Map</h1>
+    <p>Same password as your to-do app.</p>
+    <input id="pwInput" type="password" autocomplete="current-password" placeholder="Password" required>
+    <button type="submit">Unlock</button>
+    <div id="loginErr"></div>
+  </form>
+</div>
+
+<script type="module">
+import * as THREE from "three";
+import { MapControls } from "three/addons/controls/MapControls.js";
+
+const API = "https://script.google.com/macros/s/AKfycbwqk4sPUy9wmaAWl5A_MdPExeVewAJ_ZNXYhnFOUMBPZrhx2ya70jB3NQfagsPmiSvp/exec";
+// The token is shared with gudfinnur.com/todo (same site, same key), so unlocking either one unlocks both.
+const store = {
+  get(k, f) { try { const v = localStorage.getItem("gs." + k); return v === null ? f : JSON.parse(v); } catch { return f; } },
+  set(k, v) { try { localStorage.setItem("gs." + k, JSON.stringify(v)); } catch {} },
+  del(k) { try { localStorage.removeItem("gs." + k); } catch {} },
+};
+let TOKEN = store.get("token", "");
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+function toast(t) { const el = $("toast"); el.textContent = t; el.classList.add("on"); clearTimeout(toast.h); toast.h = setTimeout(() => el.classList.remove("on"), 2600); }
+
+// ---------- Regions of the map ----------
+const REGIONS = {
+  home: { name: "Home",     color: 0x6fae5b, accent: "#9bd36f", q: 0,  r: 0,  kind: "home" },
+  fund: { name: "Capital",  color: 0xcaa24a, accent: "#f2c14e", q: 0,  r: -6, kind: "tower" },
+  bd:   { name: "Buyers",   color: 0x5f9a62, accent: "#7bd389", q: 6,  r: -6, kind: "market" },
+  site: { name: "Plant",    color: 0xc98b55, accent: "#f0a35e", q: 6,  r: 0,  kind: "plant" },
+  tech: { name: "Lab",      color: 0x6a8caa, accent: "#8cc4ff", q: 0,  r: 6,  kind: "lab" },
+  team: { name: "Company",  color: 0x8a8f7a, accent: "#d8d2b8", q: -6, r: 6,  kind: "office" },
+  port: { name: "Harbour",  color: 0xd9c690, accent: "#e9dcb0", q: -6, r: 0,  kind: "port" },
+};
+const ORDER = ["fund", "bd", "site", "tech", "team", "home", "port"];
+const STATUS = { active: "#f2c14e", waiting: "#7fb2e5", new: "#ffffff", done: "#7bd389" };
+const STATUS_WORD = { active: "Your move", waiting: "Waiting on them", new: "Not triaged", done: "Done" };
+
+// ---------- Dates ----------
+const DAY = 864e5;
+function todayDay() { const d = new Date(); return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY); }
+function dayOf(s) { const m = String(s || "").match(/(\d{4})-(\d{2})-(\d{2})/); return m ? Math.floor(Date.UTC(+m[1], +m[2] - 1, +m[3]) / DAY) : NaN; }
+function isoWeek(day) { const d = new Date(day * DAY); const wd = (d.getUTCDay() + 6) % 7; const th = new Date((day - wd + 3) * DAY);
+  const y = th.getUTCFullYear(); const w1 = new Date(Date.UTC(y, 0, 4)); const w = 1 + Math.round(((th - w1) / DAY - 3 + ((w1.getUTCDay() + 6) % 7)) / 7);
+  return { y, w, tab: y + "-W" + String(w).padStart(2, "0") }; }
+function nice(day) { return new Date(day * DAY).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }); }
+function ago(n) { return n <= 0 ? "today" : n === 1 ? "yesterday" : n + " days ago"; }
+
+// ---------- Data ----------
+let D = store.get("mapcache", null);   // { rows, tabs, at }
+let loops = [], tasks = [], boats = [], updated = "";
+const COLD_DAYS = 14;
+function shape() {
+  const t = todayDay();
+  loops = []; updated = "";
+  for (const r of (D?.rows || [])) {
+    if (!r || !r[1]) continue;
+    if (r[0] === "meta") { if (r[1] === "updated") updated = r[3]; continue; }
+    const st = String(r[0]).toLowerCase().trim();
+    const L = { status: STATUS[st] ? st : "active", name: r[1], region: REGIONS[r[2]] ? r[2] : "port", next: r[3], due: dayOf(r[4]),
+      touched: dayOf(r[5]), people: r[6], source: r[7], link: r[8], weight: Math.max(1, Math.min(3, +r[9] || 1)) };
+    L.idle = isNaN(L.touched) ? 0 : t - L.touched;
+    L.cold = L.status !== "done" && L.idle > COLD_DAYS;
+    L.urgent = L.status !== "done" && !isNaN(L.due) && L.due - t <= 2;
+    loops.push(L);
+  }
+  tasks = [];
+  const wk = isoWeek(t).tab;
+  for (const [tab, rows] of Object.entries(D?.tabs || {})) {
+    if (!rows) continue;
+    rows.forEach((r, i) => {
+      if (!r || !String(r[1] || "").trim()) return;
+      const done = String(r[0]).toUpperCase() === "TRUE";
+      const x = { name: r[1], day: dayOf(r[2]), bucket: r[3], source: r[5], done, tab, thisWeek: tab === wk };
+      x.region = regionOfTask(x);
+      x.late = !done && !isNaN(x.day) && x.day < t;
+      x.today = !done && x.day === t;
+      tasks.push(x);
+    });
+  }
+  // asks in the Inbox nobody has decided on yet sail in the harbour, unless a loop already covers them (same link)
+  const linked = new Set(loops.map(L => L.link).filter(Boolean));
+  boats = (D?.inbox || []).filter(r => r && r[4] && String(r[10] || "").trim() === "New" && !String(r[7] || "").trim() && !(r[5] && linked.has(r[5])))
+    .map(r => ({ id: r[0], from: r[3], ask: r[4], link: r[5], found: dayOf(r[1]) }));
+}
+function regionOfTask(x) {
+  const b = String(x.bucket || "").toLowerCase(), n = String(x.name || "").toLowerCase();
+  if (b === "fundraise") return "fund"; if (b === "tech") return "tech"; if (b === "personal") return "home";
+  if (b === "team" || b === "finance") return "team";
+  if (/patagonia|visa|insurance|aov|holiday|flight|delfina|apartment|reykjav/.test(n)) return "home";
+  if (/deck|vc|investor|fund|series a|cla|pager|grant/.test(n)) return "fund";
+  if (/offtake|buyer|avanca|repsol|shell|term ?sheet|anew|ren-?gas|price/.test(n)) return "bd";
+  if (/site|land|permit|foak|plant|murcia|oman/.test(n)) return "site";
+  if (/stack|electroly|sabatier|reactor|lab|cell/.test(n)) return "tech";
+  if (/alexandra|joe|olga|ariana|contract|team|invoice|repayment|lease|matrix/.test(n)) return "team";
+  return "port";
+}
+
+// ---------- Talking to the backend ----------
+async function call(body) {
+  const r = await fetch(API, { method: "POST", body: JSON.stringify({ ...body, token: TOKEN }), redirect: "follow" });
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  return r.json();
+}
+async function refresh(quiet) {
+  if (!TOKEN) return;
+  const btn = $("refresh"); btn.classList.add("spin");
+  try {
+    const t = todayDay(), tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const [m, l] = await Promise.all([call({ op: "map" }), call({ op: "load", tabs: [isoWeek(t).tab, isoWeek(t + 7).tab], tz })]);
+    if (m.auth || l.auth) return showLogin("Please log in again.");
+    if (!m.ok) throw new Error(m.error || "Map not available");
+    D = { rows: m.rows || [], tabs: l.ok ? l.tabs : (D?.tabs || {}), inbox: l.ok ? l.inbox : (D?.inbox || []), at: Date.now() };
+    store.set("mapcache", D); shape(); build();
+  } catch (e) { if (!quiet) toast("Couldn't reach the sheet. Showing what's saved here."); }
+  finally { btn.classList.remove("spin"); }
+}
+
+// ---------- 3D world ----------
+const HEX = 1;   // hex radius
+const W = Math.sqrt(3) * HEX;
+function axial(q, r) { return new THREE.Vector3(W * (q + r / 2), 0, 1.5 * HEX * r); }
+function ring(q0, r0, n) {   // hex cells at distance n around (q0, r0)
+  if (n === 0) return [[q0, r0]];
+  const dirs = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]], out = [];
+  let q = q0 + dirs[4][0] * n, r = r0 + dirs[4][1] * n;
+  for (let i = 0; i < 6; i++) for (let j = 0; j < n; j++) { out.push([q, r]); q += dirs[i][0]; r += dirs[i][1]; }
+  return out;
+}
+let renderer, scene, camera, controls, clock, world, pickables = [], blinkers = [], bobbers = [], labelEls = {};
+let gl = true;
+try {
+  renderer = new THREE.WebGLRenderer({ antialias: true });
+} catch { gl = false; }
+if (gl) {
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+  $("scene").appendChild(renderer.domElement);
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x0d2235);
+  scene.fog = new THREE.Fog(0x0d2235, 38, 80);
+  camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.1, 200);
+  const fitDist = () => Math.min(60, 13 / (Math.tan(THREE.MathUtils.degToRad(21)) * Math.min(1, camera.aspect * 1.4)));
+  camera.position.set(0, .76, .65).normalize().multiplyScalar(fitDist());
+  controls = new MapControls(camera, renderer.domElement);
+  controls.enableDamping = true; controls.dampingFactor = 0.08;
+  controls.minDistance = 8; controls.maxDistance = 75; controls.maxPolarAngle = 1.2; controls.minPolarAngle = 0.35;
+  controls.target.set(0, 0, 0);
+  const hemi = new THREE.HemisphereLight(0xdfeaff, 0x2a3b2a, 1.1); scene.add(hemi);
+  const sun = new THREE.DirectionalLight(0xfff0d6, 2.1); sun.position.set(-14, 26, 12); sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 80 });
+  scene.add(sun);
+  const sea = new THREE.Mesh(new THREE.CircleGeometry(120, 64), new THREE.MeshStandardMaterial({ color: 0x1d5a7a, roughness: .35, metalness: .1 }));
+  sea.rotation.x = -Math.PI / 2; sea.position.y = -0.35; sea.receiveShadow = true; scene.add(sea);
+  clock = new THREE.Clock();
+  addEventListener("resize", () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+} else {
+  $("scene").innerHTML = '<div id="nogl">This phone can\'t draw the 3D map. Use ☰ for the list.</div>';
+}
+
+const mats = {};
+function mat(color, opts = {}) { const k = color + JSON.stringify(opts); return mats[k] || (mats[k] = new THREE.MeshStandardMaterial({ color, roughness: .8, flatShading: true, ...opts })); }
+const hexGeo = new THREE.CylinderGeometry(HEX * 0.97, HEX * 0.97, 1, 6, 1);
+
+function tile(p, color, h) {
+  const m = new THREE.Mesh(hexGeo, mat(color)); m.scale.y = h; m.position.set(p.x, h / 2 - 0.3, p.z); m.rotation.y = Math.PI / 6;
+  m.receiveShadow = true; m.castShadow = true; return m;
+}
+function box(w, h, d, color, opts) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color, opts)); m.castShadow = true; m.receiveShadow = true; return m; }
+function roof(w, h, d, color) { const g = new THREE.CylinderGeometry(0, Math.max(w, d) * 0.75, h, 4, 1); const m = new THREE.Mesh(g, mat(color)); m.rotation.y = Math.PI / 4; m.scale.z = d / w; m.castShadow = true; return m; }
+
+// One building per loop, its look set by the region; height by weight; status shown by a flag and the colour of its windows.
+function building(L) {
+  const g = new THREE.Group(), R = REGIONS[L.region], h = 0.45 + L.weight * 0.35;
+  const base = L.cold ? 0x6f7378 : 0xe9e2cf, trim = L.cold ? 0x55595e : R.color;
+  if (R.kind === "tower") { const b = box(0.55, h * 1.5, 0.55, base); b.position.y = h * .75; g.add(b); const c = roof(.55, .35, .55, 0xd9a93c); c.position.y = h * 1.5 + .17; g.add(c); }
+  else if (R.kind === "market") { const b = box(0.8, h * .8, 0.6, base); b.position.y = h * .4; g.add(b); const c = roof(.8, .35, .6, trim); c.position.y = h * .8 + .17; g.add(c); }
+  else if (R.kind === "plant") { const t = new THREE.Mesh(new THREE.CylinderGeometry(.28, .28, h, 12), mat(base)); t.position.set(-.15, h / 2, 0); t.castShadow = true; g.add(t);
+    const p = box(.6, .05, .4, 0x23384f, { roughness: .3, metalness: .4 }); p.position.set(.25, .35, .1); p.rotation.x = -.5; g.add(p); }
+  else if (R.kind === "lab") { const t = new THREE.Mesh(new THREE.CylinderGeometry(.3, .36, h, 8), mat(base)); t.position.y = h / 2; t.castShadow = true; g.add(t);
+    const d = new THREE.Mesh(new THREE.SphereGeometry(.3, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat(trim)); d.position.y = h; g.add(d); }
+  else { const b = box(0.5, h, 0.5, base); b.position.y = h / 2; g.add(b); const c = roof(.5, .32, .5, trim); c.position.y = h + .16; g.add(c); }
+  // flag
+  const top = (R.kind === "tower" ? h * 1.5 + .4 : h + .4);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(.02, .02, .7, 4), mat(0x3a3a3a)); pole.position.set(.32, top, .2); g.add(pole);
+  const flag = new THREE.Mesh(new THREE.PlaneGeometry(.34, .22), new THREE.MeshBasicMaterial({ color: L.urgent ? 0xff6b4a : STATUS[L.status], side: THREE.DoubleSide }));
+  flag.position.set(.49, top + .22, .2); g.add(flag); bobbers.push(flag);
+  if (L.urgent) { const b = new THREE.Mesh(new THREE.SphereGeometry(.09, 10, 8), new THREE.MeshBasicMaterial({ color: 0xff6b4a })); b.position.set(.32, top + .42, .2); g.add(b); blinkers.push(b); }
+  if (L.cold) { for (let i = 0; i < 3; i++) { const s = new THREE.Mesh(new THREE.SphereGeometry(.09 + i * .03, 8, 6), new THREE.MeshBasicMaterial({ color: 0x9aa1a8, transparent: true, opacity: .5 }));
+    s.userData.smoke = i; s.position.set(-.1, top - .1 + i * .25, 0); g.add(s); bobbers.push(s); } }
+  g.traverse(o => { o.userData.loop = L; });
+  return g;
+}
+function unit(x) {   // a to-do task: a little pawn near the region's centre
+  const c = x.done ? 0x7bd389 : x.late ? 0xff6b4a : x.today ? 0xf2c14e : 0xd9d4c6;
+  const g = new THREE.Group();
+  const b = new THREE.Mesh(new THREE.CylinderGeometry(.08, .13, .28, 10), mat(c)); b.position.y = .14; b.castShadow = true; g.add(b);
+  const hd = new THREE.Mesh(new THREE.SphereGeometry(.09, 10, 8), mat(c)); hd.position.y = .34; hd.castShadow = true; g.add(hd);
+  g.traverse(o => { o.userData.task = x; });
+  return g;
+}
+function landmark(key) {
+  const R = REGIONS[key], g = new THREE.Group();
+  if (key === "home") {   // a narrow Amsterdam canal house with a stepped gable
+    const b = box(.7, 1.6, .7, 0x7a3b2e); b.position.y = .8; g.add(b);
+    for (let i = 0; i < 3; i++) { const s = box(.7 - i * .2, .16, .7, 0x7a3b2e); s.position.y = 1.68 + i * .16; g.add(s); }
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 2; c++) { const w = box(.16, .22, .02, 0xffe6a6, { emissive: 0xffd27a, emissiveIntensity: .6 }); w.position.set(-.15 + c * .3, .45 + r * .42, .36); g.add(w); }
+    const canal = box(2.4, .04, .5, 0x2b6d8f, { roughness: .2 }); canal.position.set(0, .01, 1.1); g.add(canal);
+  } else if (key === "team") {   // Matrix Five: a glass block
+    const b = box(1.3, 1.5, 1, 0x9fb7c9, { roughness: .2, metalness: .3 }); b.position.y = .75; g.add(b);
+    for (let i = 0; i < 4; i++) { const s = box(1.32, .05, 1.02, 0x3e5566); s.position.y = .3 + i * .35; g.add(s); }
+  } else if (key === "fund") {
+    const b = new THREE.Mesh(new THREE.CylinderGeometry(.35, .5, 2.2, 6), mat(0xe9e2cf)); b.position.y = 1.1; b.castShadow = true; g.add(b);
+    const c = new THREE.Mesh(new THREE.ConeGeometry(.45, .6, 6), mat(0xd9a93c, { metalness: .4, roughness: .4 })); c.position.y = 2.5; g.add(c);
+  } else if (key === "bd") {
+    const b = box(1.2, .5, .8, 0xc9b38a); b.position.y = .25; g.add(b);
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(.06, .06, 1.6, 6), mat(0x6b5b45)); m.position.set(.5, .8, 0); g.add(m);
+    const s = box(.04, .6, .5, 0xf3efe4); s.position.set(.52, 1, .25); g.add(s);
+  } else if (key === "site") {
+    for (let i = 0; i < 4; i++) { const p = box(.5, .04, .35, 0x23384f, { metalness: .4, roughness: .3 }); p.position.set(-.6 + (i % 2) * .6, .3, -.3 + Math.floor(i / 2) * .5); p.rotation.x = -.5; g.add(p); }
+    const t = new THREE.Mesh(new THREE.CylinderGeometry(.35, .35, 1, 14), mat(0xe9e2cf)); t.position.set(.6, .5, .2); t.castShadow = true; g.add(t);
+  } else if (key === "tech") {
+    const b = box(1, .7, .8, 0xe9e2cf); b.position.y = .35; g.add(b);
+    for (let i = 0; i < 3; i++) { const s = box(.12, .5, .6, 0x5b7c99); s.position.set(-.3 + i * .3, .95, 0); g.add(s); }
+  } else if (key === "port") {
+    const d = box(1.6, .1, .4, 0x8b6b45); d.position.set(0, .1, .6); g.add(d);
+    const hull = box(.9, .25, .35, 0xa05a3c); hull.position.set(.2, .1, 1.15); g.add(hull);
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, .9, 4), mat(0x5a4a36)); mast.position.set(.2, .6, 1.15); g.add(mast);
+  }
+  g.traverse(o => { o.castShadow = true; o.userData.region = key; });
+  return g;
+}
+
+function build() {
+  if (!gl) { renderHud(); return; }
+  if (world) { scene.remove(world); world.traverse(o => o.geometry && o.geometry !== hexGeo && o.geometry.dispose()); }
+  world = new THREE.Group(); pickables = []; blinkers = []; bobbers = [];
+  for (const key of ORDER) {
+    const R = REGIONS[key];
+    const mine = loops.filter(L => L.region === key && L.status !== "done")
+      .sort((a, b) => (b.urgent - a.urgent) || (b.weight - a.weight) || (a.idle - b.idle));
+    const units = tasks.filter(x => x.region === key && x.thisWeek);
+    const need = mine.length + 1, rings = Math.max(2, Math.ceil((-3 + Math.sqrt(9 + 12 * (need - 1))) / 6) + 1);
+    const cells = []; for (let n = 0; n <= rings; n++) cells.push(...ring(R.q, R.r, n).map(c => ({ c, n })));
+    const quiet = mine.length > 0 && mine.every(L => L.cold);
+    const tint = new THREE.Color(R.color); if (quiet) tint.lerp(new THREE.Color(0x667078), .55);
+    cells.forEach(({ c, n }, i) => {
+      const p = axial(c[0], c[1]);
+      const h = n === rings ? 0.18 : 0.38 + ((c[0] * 7 + c[1] * 13) % 5 + 5) % 5 * 0.03;
+      const col = n === rings ? new THREE.Color(0xd8c99a) : tint.clone().offsetHSL(0, 0, (((c[0] * 3 + c[1] * 5) % 4 + 4) % 4) * .015 - .02);
+      const t = tile(p, col.getHex(), h); t.userData.region = key; world.add(t); pickables.push(t);
+      c.top = h - 0.3; c.p = p;
+    });
+    const lm = landmark(key); lm.position.copy(axial(R.q, R.r)).setY(cells[0].c.top); world.add(lm); lm.traverse(o => o.isMesh && pickables.push(o));
+    // buildings on the inner rings, biggest and most urgent nearest the centre
+    const spots = cells.filter(x => x.n > 0 && x.n < rings).map(x => x.c);
+    mine.forEach((L, i) => { const s = spots[i]; if (!s) return; const b = building(L); b.position.set(s.p.x, s.top, s.p.z); b.rotation.y = (i * 1.7) % (Math.PI * 2); world.add(b); b.traverse(o => o.isMesh && pickables.push(o)); });
+    // to-do tasks as pawns standing around the landmark
+    units.forEach((x, i) => { const a = (i / Math.max(units.length, 1)) * Math.PI * 2 + .4, rr = 1.05 + (i % 2) * .22;
+      const u = unit(x); u.position.copy(axial(R.q, R.r)).add(new THREE.Vector3(Math.cos(a) * rr, cells[0].c.top, Math.sin(a) * rr)); world.add(u); u.traverse(o => o.isMesh && pickables.push(o)); });
+  }
+  // untriaged Inbox asks: boats off the harbour
+  { const P = axial(REGIONS.port.q, REGIONS.port.r);
+    boats.forEach((x, i) => { const g = new THREE.Group(); const hull = box(.6, .16, .24, 0xa05a3c); hull.position.y = -.2; g.add(hull);
+      const sail = new THREE.Mesh(new THREE.PlaneGeometry(.3, .4), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide })); sail.position.set(0, .12, 0); sail.rotation.y = Math.PI / 2; g.add(sail);
+      const a = Math.PI * .55 + i * .5, rr = 4.6 + (i % 2) * .7; g.position.set(P.x + Math.cos(a) * rr, 0, P.z + Math.sin(a) * rr); g.userData.bob = i;
+      g.traverse(o => { o.userData.boat = x; o.userData.region = "port"; }); world.add(g); bobbers.push(g); g.traverse(o => o.isMesh && pickables.push(o)); }); }
+  // bridges from home to each region
+  for (const key of ORDER) { if (key === "home") continue; const a = axial(0, 0), b = axial(REGIONS[key].q, REGIONS[key].r);
+    const len = a.distanceTo(b) - 5.2; const br = box(.35, .06, len, 0x8b6b45); const mid = a.clone().lerp(b, .5); br.position.set(mid.x, .02, mid.z); br.lookAt(b.x, .02, b.z); world.add(br); }
+  scene.add(world);
+  renderHud(); makeLabels();
+}
+
+// ---------- HUD, labels, chips ----------
+function regionStats(key) {
+  const L = loops.filter(x => x.region === key && x.status !== "done"), T = tasks.filter(x => x.region === key && x.thisWeek);
+  return { open: L.length + (key === "port" ? boats.length : 0), urgent: L.filter(x => x.urgent).length, cold: L.filter(x => x.cold).length, tasks: T.length, done: T.filter(x => x.done).length };
+}
+function renderHud() {
+  const t = todayDay(), wk = isoWeek(t);
+  const open = loops.filter(L => L.status !== "done"), T = tasks.filter(x => x.thisWeek);
+  $("turnTitle").textContent = "Week " + wk.w + " · " + nice(t);
+  $("turnSub").textContent = updated ? "Map updated " + updated : "";
+  $("stats").innerHTML =
+    '<span class="stat"><b>' + open.length + "</b> open loops</span>" +
+    '<span class="stat due"><b>' + open.filter(L => L.urgent).length + "</b> due ≤2 days</span>" +
+    '<span class="stat cold"><b>' + open.filter(L => L.cold).length + "</b> gone cold</span>" +
+    '<span class="stat done"><b>' + T.filter(x => x.done).length + "/" + T.length + "</b> tasks this week</span>";
+  $("chips").innerHTML = ORDER.map(k => { const s = regionStats(k); return '<button class="chip" data-r="' + k + '"><span class="dot" style="background:' + REGIONS[k].accent + '"></span>' + REGIONS[k].name + " " + s.open + "</button>"; }).join("");
+}
+function makeLabels() {
+  const box = $("labels"); box.innerHTML = ""; labelEls = {};
+  if (!gl) return;
+  for (const k of ORDER) {
+    const s = regionStats(k), el = document.createElement("div"); el.className = "rlabel"; el.dataset.r = k;
+    const pct = s.tasks ? Math.round(100 * s.done / s.tasks) : 0;
+    el.innerHTML = '<span class="n">' + esc(REGIONS[k].name) + '<span class="c' + (s.urgent ? " hot" : "") + '">' + s.open + (s.urgent ? " · " + s.urgent + " due" : "") + "</span></span>" +
+      (s.tasks ? '<div class="bar"><i style="width:' + pct + '%"></i></div>' : "");
+    box.appendChild(el); labelEls[k] = el;
+  }
+}
+const tmpV = new THREE.Vector3();
+function placeLabels() {
+  for (const [k, el] of Object.entries(labelEls)) {
+    const p = axial(REGIONS[k].q, REGIONS[k].r); tmpV.set(p.x, k === "fund" ? 3.4 : 2.6, p.z).project(camera);
+    const vis = tmpV.z < 1 && Math.abs(tmpV.x) < 1.2 && Math.abs(tmpV.y) < 1.2;
+    el.style.display = vis ? "" : "none";
+    if (vis) { el.style.left = ((tmpV.x + 1) / 2 * innerWidth) + "px"; el.style.top = ((1 - tmpV.y) / 2 * innerHeight) + "px"; }
+  }
+}
+
+// ---------- Sheet ----------
+function openSheet(html) { $("sheetBody").innerHTML = html; $("sheet").classList.add("open"); $("sheet").scrollTop = 0; }
+function closeSheet() { $("sheet").classList.remove("open"); }
+function loopHTML(L) {
+  const t = todayDay(), R = REGIONS[L.region];
+  const tag = (txt, bg) => '<span class="tag" style="background:' + bg + '">' + esc(txt) + "</span>";
+  return '<h2>' + esc(L.name) + "</h2>" +
+    tag(STATUS_WORD[L.status], STATUS[L.status]) + tag(R.name, R.accent) + (L.urgent ? tag(L.due < t ? "Overdue" : "Due soon", "#ff6b4a") : "") + (L.cold ? tag("Gone cold", "#8a8f96") : "") +
+    (L.next ? '<div class="next">' + esc(L.next) + "</div>" : "") +
+    '<div class="kv">' +
+    (!isNaN(L.due) ? "<div><span>Due</span>" + nice(L.due) + "</div>" : "") +
+    (!isNaN(L.touched) ? "<div><span>Last touched</span>" + ago(L.idle) + "</div>" : "") +
+    (L.people ? "<div><span>People</span>" + esc(L.people) + "</div>" : "") +
+    (L.source ? "<div><span>From</span>" + esc(L.source) + "</div>" : "") + "</div>" +
+    (/^https:\/\//.test(L.link) ? '<a class="open-src" href="' + esc(L.link) + '" target="_blank" rel="noopener">Open in ' + esc(L.source || "source") + "</a>" : "");
+}
+function sw(L) { return L.urgent ? "#ff6b4a" : L.cold ? "#8a8f96" : STATUS[L.status]; }
+function loopLine(L) { const t = todayDay(); return '<li data-i="' + loops.indexOf(L) + '"><span class="sw" style="background:' + sw(L) + '"></span><div><div class="t">' + esc(L.name) + '</div><div class="m">' +
+  esc([STATUS_WORD[L.status], !isNaN(L.due) ? "due " + nice(L.due) : "", "touched " + ago(L.idle)].filter(Boolean).join(" · ")) + "</div></div></li>"; }
+function taskLine(x) { return '<li class="task' + (x.done ? " done" : "") + '"><span class="sw" style="background:' + (x.done ? "#7bd389" : x.late ? "#ff6b4a" : x.today ? "#f2c14e" : "#d9d4c6") + '"></span><div><div class="t">' + esc(x.name) + '</div><div class="m">' + (isNaN(x.day) ? "" : nice(x.day)) + "</div></div></li>"; }
+function boatLine(x) { return '<li class="task"><span class="sw" style="background:#fff"></span><div><div class="t">' + esc(x.ask) + '</div><div class="m">' + esc(x.from || "") + (isNaN(x.found) ? "" : " · " + nice(x.found)) +
+  (/^https:\/\//.test(x.link) ? ' · <a href="' + esc(x.link) + '" target="_blank" rel="noopener" style="color:var(--gold)">open</a>' : "") + "</div></div></li>"; }
+function regionHTML(k) {
+  const s = regionStats(k), L = loops.filter(x => x.region === k && x.status !== "done").sort((a, b) => (b.urgent - a.urgent) || (b.weight - a.weight) || (a.idle - b.idle));
+  const T = tasks.filter(x => x.region === k && x.thisWeek).sort((a, b) => a.done - b.done || a.day - b.day);
+  return "<h2>" + esc(REGIONS[k].name) + "</h2><div class=\"m\" style=\"color:var(--text-2)\">" + s.open + " open loops" + (s.tasks ? " · " + s.done + "/" + s.tasks + " tasks done this week" : "") + "</div>" +
+    (L.length ? '<div class="sec">Open loops</div><ul class="list">' + L.map(loopLine).join("") + "</ul>" : "") +
+    (k === "port" && boats.length ? '<div class="sec">In the Inbox, not decided yet</div><ul class="list">' + boats.map(boatLine).join("") + "</ul>" : "") +
+    (T.length ? '<div class="sec">This week\'s tasks</div><ul class="list">' + T.map(taskLine).join("") + "</ul>" : "") +
+    '<a class="open-src" href="/todo/">Open to-do</a>';
+}
+function allHTML() {
+  return "<h2>All open loops</h2>" + ORDER.map(k => { const L = loops.filter(x => x.region === k && x.status !== "done").sort((a, b) => (b.urgent - a.urgent) || (b.weight - a.weight));
+    return L.length ? '<div class="sec">' + esc(REGIONS[k].name) + '</div><ul class="list">' + L.map(loopLine).join("") + "</ul>" : ""; }).join("");
+}
+$("sheetBody").addEventListener("click", e => { const li = e.target.closest("li[data-i]"); if (li) { const L = loops[+li.dataset.i]; openSheet(loopHTML(L)); flyTo(L.region); } });
+
+// ---------- Interaction ----------
+let fly = null;
+function flyTo(k) { if (!gl) return; const p = axial(REGIONS[k].q, REGIONS[k].r); const off = camera.position.clone().sub(controls.target).setLength(Math.min(18, camera.position.distanceTo(controls.target)));
+  fly = { t0: performance.now(), from: controls.target.clone(), to: p, camFrom: camera.position.clone(), camTo: p.clone().add(off) }; }
+$("chips").addEventListener("click", e => { const b = e.target.closest(".chip"); if (!b) return; const k = b.dataset.r; flyTo(k); openSheet(regionHTML(k)); });
+$("labels").addEventListener("click", e => { const el = e.target.closest(".rlabel"); if (!el) return; flyTo(el.dataset.r); openSheet(regionHTML(el.dataset.r)); });
+$("listBtn").addEventListener("click", () => $("sheet").classList.contains("open") ? closeSheet() : openSheet(allHTML()));
+$("refresh").addEventListener("click", () => refresh());
+if (gl) {
+  const ray = new THREE.Raycaster(), ptr = new THREE.Vector2(); let down = null;
+  renderer.domElement.addEventListener("pointerdown", e => { down = [e.clientX, e.clientY]; });
+  renderer.domElement.addEventListener("pointerup", e => {
+    if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 8) return;
+    ptr.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ptr, camera);
+    const hit = ray.intersectObjects(pickables, false)[0];
+    if (!hit) return closeSheet();
+    const u = hit.object.userData;
+    if (u.loop) openSheet(loopHTML(u.loop));
+    else if (u.task) openSheet(regionHTML(u.task.region));
+    else if (u.region) openSheet(regionHTML(u.region));
+  });
+  // swipe the sheet down to close
+  let sy = null; $("sheet").addEventListener("touchstart", e => { sy = $("sheet").scrollTop <= 0 ? e.touches[0].clientY : null; }, { passive: true });
+  $("sheet").addEventListener("touchmove", e => { if (sy !== null && e.touches[0].clientY - sy > 70) { closeSheet(); sy = null; } }, { passive: true });
+}
+
+function frame() {
+  requestAnimationFrame(frame);
+  if (document.hidden || !gl) return;
+  const t = clock.getElapsedTime();
+  if (fly) { const k = Math.min(1, (performance.now() - fly.t0) / 700), e = k * k * (3 - 2 * k);
+    controls.target.lerpVectors(fly.from, fly.to, e); camera.position.lerpVectors(fly.camFrom, fly.camTo, e); if (k >= 1) fly = null; }
+  controls.update();
+  { const d = camera.position.distanceTo(controls.target); scene.fog.near = d * .9; scene.fog.far = d * 2.2; }
+  for (const b of blinkers) b.visible = Math.sin(t * 5) > -.3;
+  for (const f of bobbers) { if (f.userData.smoke !== undefined) { const i = f.userData.smoke; f.position.y += Math.sin(t * 1.5 + i) * .0015; f.material.opacity = .25 + .2 * Math.sin(t + i); } else if (f.userData.bob !== undefined) { f.position.y = Math.sin(t * 1.3 + f.userData.bob) * .05; f.rotation.z = Math.sin(t + f.userData.bob) * .06; } else f.rotation.y = Math.sin(t * 2 + f.position.x) * .25; }
+  placeLabels();
+  renderer.render(scene, camera);
+}
+
+// ---------- Unlock (same password and token as /todo) ----------
+function showLogin(note) { TOKEN = ""; store.del("token"); $("login").classList.remove("hidden"); $("hud").classList.add("hidden"); $("chips").classList.add("hidden"); $("loginErr").textContent = note || ""; }
+function showApp() { $("login").classList.add("hidden"); $("hud").classList.remove("hidden"); $("chips").classList.remove("hidden"); shape(); build(); refresh(!!D); }
+$("loginForm").addEventListener("submit", async e => {
+  e.preventDefault(); const err = $("loginErr"); err.textContent = "Checking…";
+  try { const res = await (await fetch(API, { method: "POST", body: JSON.stringify({ op: "login", password: $("pwInput").value }) })).json();
+    if (!res.ok) { err.textContent = res.error || "Wrong password"; return; }
+    TOKEN = res.token; store.set("token", TOKEN); err.textContent = ""; showApp();
+  } catch { err.textContent = "Couldn't reach the sheet. Check your connection."; }
+});
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && TOKEN && Date.now() - (D?.at || 0) > 120000) refresh(true); });
+if (TOKEN) showApp(); else showLogin();
+if (gl) frame();
+</script>
+</body>
+</html>
