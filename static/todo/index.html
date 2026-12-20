@@ -60,15 +60,18 @@ ul { list-style: none; margin: 0; padding: 0; }
 .task .meta { font-size: 14px; color: var(--gray); margin-top: 2px; }
 .task .meta .late { color: var(--accent); }
 .task .meta a { color: var(--gray); }
-.acts { display: flex; gap: 6px; margin-top: 6px; margin-left: -10px; }
-.acts button { height: 40px; padding: 0 10px; border-radius: 20px; font-size: 16px; font-weight: 400; display: inline-flex; align-items: center; gap: 8px; }
+.task .top { display: flex; gap: 10px; align-items: flex-start; }
+.task .body { flex: 1; min-width: 0; padding-top: 2px; }
+.check { width: 48px; height: 48px; flex: none; display: grid; place-items: center; margin: -8px -12px -8px 0; border-radius: 24px; }
+.check:active { background: var(--well); }
+.acts { display: flex; gap: 4px; margin-top: 4px; margin-left: -10px; }
+.acts button { height: 38px; padding: 0 10px; border-radius: 19px; font-size: 16px; font-weight: 400; font-style: italic; color: var(--gray); }
 .acts button:active { background: var(--well); }
-.acts .move { font-style: italic; color: var(--gray); }
-.ring { width: 22px; height: 22px; border-radius: 11px; border: 2px solid var(--gray); display: inline-grid; place-items: center; }
+.ring { width: 28px; height: 28px; border-radius: 14px; border: 2px solid var(--gray); display: inline-grid; place-items: center; }
 .done .ring { background: var(--accent); border-color: var(--accent); }
-.ring svg { width: 14px; height: 14px; color: var(--deep); visibility: hidden; }
+.ring svg { width: 16px; height: 16px; color: var(--deep); visibility: hidden; }
 .done .ring svg { visibility: visible; }
-.done .acts .move { visibility: hidden; }
+.done .acts { display: none; }
 
 .ask { padding: 14px 0 12px; border-bottom: 1px solid var(--line); }
 .ask .from { font-size: 14px; color: var(--gray); }
@@ -240,7 +243,7 @@ function apply(op) {
   } else if (op.k === "inbox") {   // an ask added here, shown before the sheet has it
     const m = made[op.tmp];
     if (m && asks.some(y => y.row === m.row)) return;
-    if (!asks.some(y => y.tmp === op.tmp)) asks.push({ row: m?.row || null, tmp: op.tmp, id: m?.id || "", src: "App", from: "Me", ask: op.name, link: "", sugg: "", dec: "", status: "New" });
+    if (!asks.some(y => y.tmp === op.tmp)) asks.push({ row: m?.row || null, tmp: op.tmp, id: m?.id || "", src: "App", from: "Me", ask: op.name, link: goodLink(op.link), sugg: "", dec: "", status: "New" });
   } else if (op.k === "decide") {
     const m = op.tmp && made[op.tmp];
     const a = op.tmp ? asks.find(y => y.tmp === op.tmp || (m && y.row === m.row)) : asks.find(y => y.row === op.row && y.id === op.id);
@@ -280,7 +283,7 @@ async function pump() {
 function wire(op) {
   const at = r => (r.tmp ? made[r.tmp] && { tab: made[r.tmp].tab, row: made[r.tmp].row } : { tab: r.tab, row: r.row });
   if (op.k === "add") return { op: "add", tab: op.tab, name: op.name, date: dated(op.day), added: op.added };
-  if (op.k === "inbox") return { op: "inbox", name: op.name, added: op.added };
+  if (op.k === "inbox") return { op: "inbox", name: op.name, link: op.link || "", added: op.added };
   if (op.k === "decide") { const m = op.tmp ? made[op.tmp] : op; if (!m) return null; return { op: "decide", row: m.row, id: m.id, d: op.d, until: op.until || "" }; }
   const where = at(op.ref); if (!where) return null;
   if (op.k === "done") return { op: "done", ...where, name: op.ref.name, value: op.value };
@@ -336,10 +339,10 @@ function taskHTML(x) {
   if (x.src) bits.push(esc(x.src));
   if (lateBy) bits.push('<span class="late">' + (lateBy === 1 ? "1 day late" : lateBy + " days late") + "</span>");
   if (x.link) bits.push('<a href="' + esc(x.link) + '" target="_blank" rel="noopener">Open mail</a>');
-  return '<li class="task' + (x.done ? " done" : "") + '" data-id="' + esc(x.id) + '">' +
-    '<div class="name">' + esc(x.name) + "</div>" + (bits.length ? '<div class="meta">' + bits.join(" · ") + "</div>" : "") +
-    '<div class="acts"><button data-act="done"><span class="ring">' + CHECK + "</span>" + (x.done ? "Done" : "Done") + "</button>" +
-    '<button class="move" data-act="tomorrow">Tomorrow</button><button class="move" data-act="snooze">Snooze 2d</button></div></li>';
+  return '<li class="task' + (x.done ? " done" : "") + '" data-id="' + esc(x.id) + '"><div class="top"><div class="body">' +
+    '<div class="name">' + esc(x.name) + "</div>" + (bits.length ? '<div class="meta">' + bits.join(" · ") + "</div>" : "") + "</div>" +
+    '<button class="check" data-act="done" aria-label="' + (x.done ? "Mark not done" : "Done") + '"><span class="ring">' + CHECK + "</span></button></div>" +
+    '<div class="acts"><button class="move" data-act="tomorrow">Tomorrow</button><button class="move" data-act="snooze">Snooze 2d</button><button class="move" data-act="inbox">Inbox</button></div></li>';
 }
 function render() {
   const t = todayDay(), view = document.getElementById("view"), title = document.getElementById("title");
@@ -399,14 +402,21 @@ document.getElementById("view").addEventListener("click", e => {
   const id = act.closest("[data-id]").dataset.id, kind = act.dataset.act;
   if (id.startsWith("ask#")) {   // a task that came from the Inbox
     const a = asks.find(y => y.row === +id.slice(4)); if (!a) return;
-    const d = kind === "done" ? (a.dec === "Done" ? "Today" : "Done") : kind === "tomorrow" ? "Tomorrow" : "Snooze";
+    const d = kind === "done" ? (a.dec === "Done" ? "Today" : "Done") : kind === "tomorrow" ? "Tomorrow" : kind === "inbox" ? "" : "Snooze";
     if (d === "Done") { ui.doneAt[id] = Date.now(); store.set("doneAt", ui.doneAt); }
-    change({ k: "decide", row: a.row, id: a.id, d, until: d === "Snooze" ? dated(t + 2) : "" });
-    if (kind !== "done") toast(d === "Tomorrow" ? "Moved to tomorrow" : "Snoozed to " + nice(t + 2));
+    change({ k: "decide", row: a.row, id: a.id, tmp: a.row ? undefined : a.tmp, d, until: d === "Snooze" ? dated(t + 2) : "" });
+    if (kind !== "done") toast(d === "Tomorrow" ? "Moved to tomorrow" : d === "" ? "Back in the Inbox" : "Snoozed to " + nice(t + 2));
     return;
   }
   const x = tasks[id]; if (!x) return;
   const ref = x.tmp && !made[x.tmp] ? { tmp: x.tmp, name: x.name } : { tab: x.tab, row: x.row, name: x.name };
+  if (kind === "inbox") {   // the task leaves its week tab and waits in the Inbox, with its mail link
+    const tmp = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    change({ k: "inbox", tmp, name: x.name, link: x.link || "", added: ymd(t) });
+    change({ k: "remove", ref });
+    toast("Moved to the Inbox");
+    return;
+  }
   if (kind === "done") {
     if (!x.done) ui.doneAt[id] = Date.now(); else delete ui.doneAt[id];
     store.set("doneAt", ui.doneAt);
