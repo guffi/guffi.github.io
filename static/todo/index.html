@@ -192,6 +192,11 @@ button { transition: background-color .15s, border-color .15s, color .15s, trans
 #toast { opacity: 0; pointer-events: none; transform: translate(-50%, 14px); transition: opacity .2s, transform .28s var(--ease); }
 #toast.show { opacity: 1; pointer-events: auto; transform: translate(-50%, 0); }
 
+/* Today / Tomorrow / Inbox chips only while adding: the box has focus, holds text, or the mic is on */
+.dest { max-height: 0; opacity: 0; margin-bottom: 0; transform: translateY(8px); overflow: hidden; pointer-events: none;
+  transition: max-height .26s var(--ease), opacity .18s, transform .26s var(--ease), margin-bottom .26s var(--ease); }
+#addbar.open .dest { max-height: 44px; opacity: 1; margin-bottom: 8px; transform: none; pointer-events: auto; }
+
 /* small phones and narrow windows */
 .acts { flex-wrap: wrap; }
 .acts .move { display: flex; gap: 6px; margin-left: auto; }
@@ -619,7 +624,15 @@ function preview() {
 }
 function defaultDayFor(d) { const keep = dest; dest = d; const day = defaultDay(); dest = keep; return day; }
 destBar.addEventListener("click", e => { const b = e.target.closest("[data-dest]"); if (!b) return; dest = b.dataset.dest; preview(); input.focus(); });
-input.addEventListener("input", preview);
+input.addEventListener("input", () => { preview(); openBar(); });
+const addbar = document.getElementById("addbar");
+function openBar() { addbar.classList.add("open"); }
+function closeBarSoon() {   // after focus settles: keep it open while typing, holding text or recording
+  setTimeout(() => { if (!addbar.contains(document.activeElement) && !input.value.trim() && !rec) addbar.classList.remove("open"); }, 120);
+}
+addbar.addEventListener("focusin", openBar);
+addbar.addEventListener("focusout", closeBarSoon);
+destBar.addEventListener("pointerdown", e => e.preventDefault());   // tapping a chip keeps the box focused
 const narrow = matchMedia("(max-width: 400px)");
 const placeholder = () => { input.placeholder = narrow.matches ? "New task…" : "New task, e.g. Call Andi Friday"; };
 placeholder(); narrow.addEventListener("change", placeholder);
@@ -663,12 +676,12 @@ mic.addEventListener("click", () => {
   rec.onresult = ev => { heard = [...ev.results].map(r => r[0].transcript).join(" "); input.value = heard; preview(); };
   rec.onerror = ev => { failed = ev.error || "error"; };
   rec.onend = () => {
-    mic.classList.remove("on"); rec = null;
+    mic.classList.remove("on"); rec = null; closeBarSoon();
     if (heard.trim()) { if (add(heard)) { input.value = ""; preview(); } return; }
     if (failed && failed !== "no-speech" && failed !== "aborted") { speechBroken = true; store.set("speechBroken", true); toast("Voice isn't available here. Tap the box, then the 🎤 on your keyboard"); }
     else toast("Didn't catch that. Tap the mic and try again");
   };
-  mic.classList.add("on");
+  mic.classList.add("on"); openBar();
   try { rec.start(); } catch { mic.classList.remove("on"); rec = null; speechBroken = true; store.set("speechBroken", true); keyboardMic(); }
 });
 
