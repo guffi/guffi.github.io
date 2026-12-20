@@ -104,7 +104,9 @@ ul { list-style: none; margin: 0; padding: 0; }
 .ask .text a { color: inherit; text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
 .choices { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .choices button { height: 34px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--surface); font-size: 15px; }
-.choices button.sugg { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+.choices button.sugg { border-style: dashed; border-color: var(--accent); color: var(--accent); }
+.ask .hint { font-size: 13px; color: var(--text-2); margin-top: 6px; }
+.ask .hint b { color: var(--accent); font-weight: 500; }
 .choices button:active { filter: brightness(.95); }
 
 .empty { text-align: center; color: var(--text-2); padding: 56px 0; }
@@ -426,7 +428,8 @@ function render() {
       (kind === "snoozed" ? '<div class="when">' + (isFinite(a.until) ? "Back " + (a.until === t + 1 ? "tomorrow" : esc(nice(a.until))) : "Snoozed") + "</div>" : "") +
       (a.note ? '<div class="note' + (/^Previously due/.test(a.note) ? " prev" : "") + '">' + esc(a.note) + "</div>" : "") +
       '<div class="text">' + (a.link ? '<a href="' + esc(a.link) + '" target="_blank" rel="noopener">' + esc(a.ask) + "</a>" : esc(a.ask)) + "</div>" +
-      '<div class="choices">' + choices.map(d => '<button data-d="' + (d === "Inbox" ? "" : d) + '"' + (kind === "inbox" && a.sugg === d ? ' class="sugg"' : "") + ">" + label(d) + "</button>").join("") + "</div></div>").join("")
+      '<div class="choices">' + choices.map(d => '<button data-d="' + (d === "Inbox" ? "" : d) + '"' + (kind === "inbox" && a.sugg === d ? ' class="sugg"' : "") + ">" + label(d) + "</button>").join("") + "</div>" +
+      (kind === "inbox" && choices.includes(a.sugg) ? '<div class="hint">Suggested: <b>' + esc(label(a.sugg)) + "</b></div>" : "") + "</div>").join("")
       : '<div class="empty">' + (kind === "inbox" ? "<b>Inbox clear</b>New asks from mail and Slack land here" : kind === "snoozed" ? "<b>Nothing snoozed</b>Snoozed asks wait here until their day" : "<b>Nothing ignored</b>Asks you ignore are kept here") + "</div>";
   }
   animate(before); preview();
