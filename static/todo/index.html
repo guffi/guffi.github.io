@@ -25,7 +25,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 input { font: inherit; }
 .hidden { display: none !important; }
 
-#app { min-height: 100dvh; padding: calc(var(--top) + 12px) 20px calc(var(--bottom) + 96px); max-width: 640px; margin: 0 auto; }
+#app { min-height: 100dvh; padding: calc(var(--top) + 12px) 20px calc(var(--bottom) + 140px); max-width: 640px; margin: 0 auto; }
 header { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
 header h1 { font-size: 30px; font-weight: 700; margin: 0; flex: 1; letter-spacing: -.3px; }
 #sync { font-size: 13px; color: var(--dim); }
@@ -84,6 +84,9 @@ ul { list-style: none; margin: 0; padding: 0; }
 
 #addbar { position: fixed; left: 0; right: 0; bottom: 0; padding: 10px 12px calc(var(--bottom) + 10px); background: linear-gradient(to top, var(--ground) 75%, rgba(19,45,119,0)); }
 #addbar .inner { max-width: 640px; margin: 0 auto; display: flex; gap: 8px; align-items: center; background: #fff; color: #1A1A1A; border-radius: 26px; padding: 4px 4px 4px 16px; box-shadow: 0 4px 18px rgba(0,0,0,.3); }
+.dest { max-width: 640px; margin: 0 auto 8px; display: flex; gap: 6px; }
+.dest button { height: 34px; padding: 0 14px; border-radius: 17px; background: var(--well); color: var(--gray); font-size: 15px; font-weight: 600; }
+.dest button.on { background: var(--accent); color: var(--deep); }
 #addbar input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: #1A1A1A; font-size: 17px; height: 44px; }
 #chip { font-size: 13px; font-weight: 600; background: #E8EDFB; color: #2046B4; border-radius: 12px; padding: 4px 8px; white-space: nowrap; }
 #mic, #send { width: 44px; height: 44px; border-radius: 22px; display: grid; place-items: center; flex: none; }
@@ -94,7 +97,7 @@ ul { list-style: none; margin: 0; padding: 0; }
 #send { background: #2046B4; color: #fff; }
 #send:disabled { background: #C9D3EF; }
 
-#toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--bottom) + 78px); background: #0B1A47; color: #fff; padding: 10px 14px; border-radius: 14px; font-size: 15px; display: flex; gap: 14px; align-items: center; box-shadow: 0 4px 16px rgba(0,0,0,.35); max-width: calc(100% - 32px); }
+#toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--bottom) + 122px); background: #0B1A47; color: #fff; padding: 10px 14px; border-radius: 14px; font-size: 15px; display: flex; gap: 14px; align-items: center; box-shadow: 0 4px 16px rgba(0,0,0,.35); max-width: calc(100% - 32px); }
 #toast button { color: var(--accent); font-weight: 700; }
 
 #login { min-height: 100dvh; display: grid; place-items: center; padding: 24px; }
@@ -136,6 +139,7 @@ ul { list-style: none; margin: 0; padding: 0; }
 </div>
 
 <form id="addbar" class="hidden" autocomplete="off">
+  <div class="dest" id="dest"><button type="button" data-dest="today" class="on">Today</button><button type="button" data-dest="tomorrow">Tomorrow</button><button type="button" data-dest="inbox">Inbox</button></div>
   <div class="inner">
     <input id="addInput" type="text" placeholder="New task, e.g. Call Andi Friday" enterkeyhint="done" autocapitalize="sentences">
     <span id="chip" class="hidden"></span>
@@ -233,8 +237,14 @@ function apply(op) {
   else if (op.k === "done" || op.k === "move") {
     const t = tasks[refId(op.ref)]; if (!t) return;
     if (op.k === "done") t.done = op.value; else t.day = op.day;
+  } else if (op.k === "inbox") {   // an ask added here, shown before the sheet has it
+    const m = made[op.tmp];
+    if (m && asks.some(y => y.row === m.row)) return;
+    if (!asks.some(y => y.tmp === op.tmp)) asks.push({ row: m?.row || null, tmp: op.tmp, id: m?.id || "", src: "App", from: "Me", ask: op.name, link: "", sugg: "", dec: "", status: "New" });
   } else if (op.k === "decide") {
-    const a = asks.find(y => y.row === op.row && y.id === op.id); if (a) a.dec = op.d;
+    const m = op.tmp && made[op.tmp];
+    const a = op.tmp ? asks.find(y => y.tmp === op.tmp || (m && y.row === m.row)) : asks.find(y => y.row === op.row && y.id === op.id);
+    if (a) a.dec = op.d;
   }
 }
 
@@ -255,6 +265,8 @@ async function pump() {
       const res = await call(body);
       if (res.auth) { showLogin("Please log in again."); break; }
       if (op.k === "add" && res.ok) { made[op.tmp] = { tab: res.tab, row: res.row }; store.set("made", made); rekey(op.tmp); }
+      if (op.k === "inbox" && res.ok) { made[op.tmp] = { inbox: true, row: res.row, id: res.id }; store.set("made", made);
+        const a = asks.find(y => y.tmp === op.tmp); if (a) { a.row = res.row; a.id = res.id; } }
       if (!res.ok && !res.gone) throw new Error(res.error || "Save failed");
       if (!res.ok && res.gone) toast(res.error || "That task moved in the sheet. Refreshed.");
       queue.shift(); store.set("queue", queue); failures = 0;
@@ -268,7 +280,8 @@ async function pump() {
 function wire(op) {
   const at = r => (r.tmp ? made[r.tmp] && { tab: made[r.tmp].tab, row: made[r.tmp].row } : { tab: r.tab, row: r.row });
   if (op.k === "add") return { op: "add", tab: op.tab, name: op.name, date: dated(op.day), added: op.added };
-  if (op.k === "decide") return { op: "decide", row: op.row, id: op.id, d: op.d, until: op.until || "" };
+  if (op.k === "inbox") return { op: "inbox", name: op.name, added: op.added };
+  if (op.k === "decide") { const m = op.tmp ? made[op.tmp] : op; if (!m) return null; return { op: "decide", row: m.row, id: m.id, d: op.d, until: op.until || "" }; }
   const where = at(op.ref); if (!where) return null;
   if (op.k === "done") return { op: "done", ...where, name: op.ref.name, value: op.value };
   if (op.k === "move") return { op: "move", ...where, name: op.ref.name, date: dated(op.day) };
@@ -354,7 +367,7 @@ function render() {
       (list.length ? "<ul>" + list.map(taskHTML).join("") + "</ul>" : "");
   } else {
     title.textContent = waiting.length ? waiting.length + " to triage" : "Inbox";
-    view.innerHTML = waiting.length ? waiting.map(a => '<div class="ask" data-ask="' + a.row + '"><div class="from">' + esc(a.from) + (a.src ? " · " + esc(a.src) : "") + "</div>" +
+    view.innerHTML = waiting.length ? waiting.map(a => '<div class="ask" data-ask="' + (a.row || "t:" + a.tmp) + '"><div class="from">' + esc(a.from) + (a.src ? " · " + esc(a.src) : "") + "</div>" +
       '<div class="text">' + (a.link ? '<a href="' + esc(a.link) + '" target="_blank" rel="noopener">' + esc(a.ask) + "</a>" : esc(a.ask)) + "</div>" +
       '<div class="choices">' + ["Today", "Tomorrow", "Snooze", "Ignore", "Done"].map(d => '<button data-d="' + d + '"' + (a.sugg === d ? ' class="sugg"' : "") + ">" + (d === "Snooze" ? "Snooze 2d" : d) + "</button>").join("") + "</div></div>").join("")
       : '<div class="empty"><b>Inbox clear</b>New asks from mail and Slack land here</div>';
@@ -379,8 +392,9 @@ document.getElementById("view").addEventListener("click", e => {
   if (week) { ui.weekOff = Math.max(-8, Math.min(12, ui.weekOff + +week.dataset.week)); ui.pick = null; render(); loadWeek(monday(t) + 7 * ui.weekOff); return; }
   const pick = e.target.closest("[data-pick]"); if (pick) { ui.pick = +pick.dataset.pick; render(); return; }
   const choice = e.target.closest("[data-d]");
-  if (choice) { const row = +choice.closest("[data-ask]").dataset.ask, a = asks.find(y => y.row === row), d = choice.dataset.d;
-    if (a) { change({ k: "decide", row, id: a.id, d, until: d === "Snooze" ? dated(t + 2) : "" }); toast({ Today: "Added to today", Tomorrow: "Back tomorrow", Snooze: "Snoozed to " + nice(t + 2), Ignore: "Ignored", Done: "Marked done" }[d]); } return; }
+  if (choice) { const key = choice.closest("[data-ask]").dataset.ask, d = choice.dataset.d;
+    const a = key.startsWith("t:") ? asks.find(y => y.tmp === key.slice(2)) : asks.find(y => y.row === +key);
+    if (a) { change({ k: "decide", row: a.row, id: a.id, tmp: a.row ? undefined : a.tmp, d, until: d === "Snooze" ? dated(t + 2) : "" }); toast({ Today: "Added to today", Tomorrow: "Back tomorrow", Snooze: "Snoozed to " + nice(t + 2), Ignore: "Ignored", Done: "Marked done" }[d]); } return; }
   const act = e.target.closest("[data-act]"); if (!act) return;
   const id = act.closest("[data-id]").dataset.id, kind = act.dataset.act;
   if (id.startsWith("ask#")) {   // a task that came from the Inbox
@@ -407,20 +421,37 @@ document.getElementById("refresh").addEventListener("click", () => refresh());
 
 // ---------- Adding ----------
 const input = document.getElementById("addInput"), chip = document.getElementById("chip"), send = document.getElementById("send");
-function defaultDay() { const t = todayDay(); return ui.view === "week" ? (ui.pick ?? (ui.weekOff ? monday(t) + 7 * ui.weekOff : t)) : t; }
+// Where a new task goes: Today (or the day picked in the Week view), Tomorrow, or the Inbox. A date in the text wins.
+const destBar = document.getElementById("dest");
+let dest = "today";
+function defaultDay() { const t = todayDay(); return dest === "tomorrow" ? t + 1 : ui.view === "week" ? (ui.pick ?? (ui.weekOff ? monday(t) + 7 * ui.weekOff : t)) : t; }
 function preview() {
-  const p = parseAdd(input.value, todayDay()), day = p.day ?? defaultDay(), t = todayDay();
+  const t = todayDay(), p = parseAdd(input.value, t), day = p.day ?? defaultDay();
   send.disabled = !p.name;
-  chip.textContent = day === t ? "Today" : day === t + 1 ? "Tomorrow" : nice(day);
+  chip.textContent = dest === "inbox" && p.day === null ? "Inbox" : day === t ? "Today" : day === t + 1 ? "Tomorrow" : nice(day);
   chip.classList.toggle("hidden", !input.value.trim());
+  const first = defaultDayFor("today");
+  destBar.querySelector('[data-dest="today"]').textContent = first === t ? "Today" : nice(first);
+  destBar.querySelectorAll("[data-dest]").forEach(b => b.classList.toggle("on", b.dataset.dest === dest));
 }
+function defaultDayFor(d) { const keep = dest; dest = d; const day = defaultDay(); dest = keep; return day; }
+destBar.addEventListener("click", e => { const b = e.target.closest("[data-dest]"); if (!b) return; dest = b.dataset.dest; preview(); input.focus(); });
 input.addEventListener("input", preview);
-let lastAdd = null;
+function addToInbox(name) {
+  const t = todayDay(), tmp = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  change({ k: "inbox", tmp, name, added: ymd(t) });
+  toast("Added to the Inbox", "Undo", () => {
+    const i = queue.findIndex(o => o.k === "inbox" && o.tmp === tmp);
+    if (i > 0 || (i === 0 && !sending)) { queue.splice(i, 1); store.set("queue", queue); asks = asks.filter(y => y.tmp !== tmp); render(); }
+    else change({ k: "decide", tmp, d: "Ignore" });
+  });
+  return true;
+}
 function add(text) {
   const t = todayDay(), p = parseAdd(text, t); if (!p.name) return false;
+  if (dest === "inbox" && p.day === null) return addToInbox(p.name);
   const day = p.day ?? defaultDay(), tmp = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   change({ k: "add", tmp, tab: tabOf(day), name: p.name, day, added: ymd(t) });
-  lastAdd = { tmp, name: p.name };
   toast("Added to " + (day === t ? "today" : day === t + 1 ? "tomorrow" : nice(day)), "Undo", () => {
     const i = queue.findIndex(o => o.k === "add" && o.tmp === tmp);
     if (i > 0 || (i === 0 && !sending)) { queue.splice(i, 1); store.set("queue", queue); delete tasks["tmp:" + tmp]; render(); }
