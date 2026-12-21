@@ -141,14 +141,18 @@ body.night { background: #0b1626; }
 import * as THREE from "three";
 import { MapControls } from "three/addons/controls/MapControls.js";
 
-const API = "https://script.google.com/macros/s/AKfycbwqk4sPUy9wmaAWl5A_MdPExeVewAJ_ZNXYhnFOUMBPZrhx2ya70jB3NQfagsPmiSvp/exec";
+// The village has its own backend ("Village backend" in Apps Script), separate from the to-do app's, so changes to one
+// never break the other. It reads the same sheet and accepts the same password.
+const API = "https://script.google.com/macros/s/AKfycbyW_A1D73vZNujHE0exhsSUq0BotXTeyEsCSY6cJylCU3R733RcVlxIPM4zuCm8Zvlb/exec";
 // The token is shared with gudfinnur.com/todo (same site, same key), so unlocking either one unlocks both.
 const store = {
   get(k, f) { try { const v = localStorage.getItem("gs." + k); return v === null ? f : JSON.parse(v); } catch { return f; } },
   set(k, v) { try { localStorage.setItem("gs." + k, JSON.stringify(v)); } catch {} },
   del(k) { try { localStorage.removeItem("gs." + k); } catch {} },
 };
-let TOKEN = store.get("token", "");
+// A session made here is kept as gs.maptoken. Until then the to-do app's session (gs.token) is tried, which the village
+// backend accepts for sessions that existed when it was set up. Logging out here never touches the to-do app's session.
+let TOKEN = store.get("maptoken", "") || (store.get("useTodoToken", true) ? store.get("token", "") : "");
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 function toast(t) { const el = $("toast"); el.textContent = t; el.classList.add("on"); clearTimeout(toast.h); toast.h = setTimeout(() => el.classList.remove("on"), 2800); }
@@ -180,7 +184,7 @@ const AGENT_ACTIONS = {
 
 // ---------- Dates ----------
 const DAY = 864e5;
-function todayDay() { const d = new Date(); return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY); }
+function todayDay() { const d = new Date(Date.now() - 4 * 3600e3); return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY); }   // like the to-do app, the day runs until 4am
 function dayOf(s) { const m = String(s || "").match(/(\d{4})-(\d{2})-(\d{2})/); return m ? Math.floor(Date.UTC(+m[1], +m[2] - 1, +m[3]) / DAY) : NaN; }
 function isoWeek(day) { const d = new Date(day * DAY); const wd = (d.getUTCDay() + 6) % 7; const th = new Date((day - wd + 3) * DAY);
   const y = th.getUTCFullYear(); const w1 = new Date(Date.UTC(y, 0, 4)); const w = 1 + Math.round(((th - w1) / DAY - 3 + ((w1.getUTCDay() + 6) % 7)) / 7);
@@ -262,11 +266,10 @@ async function refresh(quiet) {
   if (!TOKEN) return;
   const btn = $("refresh"); btn.classList.add("spin");
   try {
-    const t = todayDay(), tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    const [m, l] = await Promise.all([call({ op: "map" }), call({ op: "load", tabs: [isoWeek(t).tab, isoWeek(t + 7).tab], tz })]);
-    if (m.auth || l.auth) return showLogin("Please log in again.");
+    const m = await call({ op: "map" });
+    if (m.auth) return showLogin("Please log in again.");
     if (!m.ok) throw new Error(m.error || "Map not available");
-    D = { rows: m.rows || [], goals: m.goals || [], agents: m.agents || [], tabs: l.ok ? l.tabs : (D?.tabs || {}), inbox: l.ok ? l.inbox : (D?.inbox || []), at: Date.now() };
+    D = { rows: m.rows || [], goals: m.goals || [], agents: m.agents || [], tabs: m.tabs || {}, inbox: m.inbox || [], today: m.today, at: Date.now() };
     pendingAgents = pendingAgents.filter(a => !(m.agents || []).some(r => r[0] === a.id));
     store.set("villagecache", D); shape(); build(); rerenderSheet();
   } catch (e) { if (!quiet) toast("Couldn't reach the sheet. Showing what's saved here."); }
@@ -548,6 +551,7 @@ function scenery() {
     const trunk = cyl(.03, .05, .5, birch ? 0xd8d2c4 : 0x4a3a2c, 6); trunk.position.y = .25; t.add(trunk);
     const crown = birch ? mesh(new THREE.IcosahedronGeometry(.32, 1), mat(0x6b6a3a, { roughness: 1 })) : cyl(0, .3, 1.1, 0x26402a, 8, { roughness: 1 });
     crown.position.y = birch ? .7 : .85; crown.scale.y = birch ? 1.2 : 1; t.add(crown); t.position.set(x + .3, 0, z + .2); s.add(t); }
+  streetLights(s);
   aurora = new THREE.Group();
   for (let k = 0; k < 3; k++) {
     const g = new THREE.PlaneGeometry(220, 26, 120, 1); const p = g.attributes.position;
@@ -558,6 +562,40 @@ function scenery() {
   aurora.visible = false; s.add(aurora);
   s.traverse(o => { if (windows.includes(o)) o.userData.keep = true; });
   scene.add(s);
+}
+
+// street lights along the roads: a warm bulb and a pool of light on the ground under each, plus real lights
+// near the places so houses and flags light up when it's dark
+const LAMPS = { bulb: null, pools: [], lights: [] };
+function poolTexture() {
+  const c = document.createElement("canvas"); c.width = c.height = 128; const g = c.getContext("2d");
+  const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, "rgba(255,255,255,1)"); r.addColorStop(.35, "rgba(255,255,255,.55)"); r.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = r; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c);
+}
+function streetLights(s) {
+  LAMPS.bulb = new THREE.MeshStandardMaterial({ color: 0xfff2d6, emissive: 0xffc27a, emissiveIntensity: 0, roughness: .3 });
+  const poolMat = new THREE.MeshBasicMaterial({ map: poolTexture(), color: 0xffc98a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+  LAMPS.poolMat = poolMat;
+  const spots = [], centers = Object.values(PLACES).map(P => P.at);
+  for (const [x1, z1, x2, z2] of ROADS) {
+    const len = Math.hypot(x2 - x1, z2 - z1), n = Math.max(1, Math.floor(len / 2.6)), nx = -(z2 - z1) / len, nz = (x2 - x1) / len;
+    for (let i = 0; i <= n; i++) { const t = i / n, side = i % 2 ? 1 : -1, x = x1 + (x2 - x1) * t + nx * .42 * side, z = z1 + (z2 - z1) * t + nz * .42 * side;
+      if (Math.abs(x) > 26 || centers.some(([px, pz]) => Math.hypot(px - x, pz - z) < 1.3) || spots.some(([a, b]) => Math.hypot(a - x, b - z) < 1.6)) continue;
+      spots.push([x, z, side * Math.sign(nx || 1), Math.atan2(nx * side, nz * side)]); }
+  }
+  for (const [x, z, , rot] of spots) {
+    const g = new THREE.Group();
+    const pole = cyl(.022, .03, 1.15, 0x2c3136, 8, { roughness: .5, metalness: .6 }); pole.position.y = .575; g.add(pole);
+    const arm = box(.03, .03, .28, 0x2c3136, { roughness: .5, metalness: .6 }); arm.position.set(0, 1.14, .12); g.add(arm);
+    const head = box(.1, .04, .14, 0x2c3136, { roughness: .5, metalness: .6 }); head.position.set(0, 1.13, .26); g.add(head);
+    const bulb = new THREE.Mesh(new THREE.BoxGeometry(.07, .015, .1), LAMPS.bulb); bulb.position.set(0, 1.105, .26); g.add(bulb);
+    const pool = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.6), poolMat); pool.rotation.x = -Math.PI / 2; pool.position.set(0, .03, .26); pool.renderOrder = 2; g.add(pool);
+    g.position.set(x, 0, z); g.rotation.y = rot; s.add(g); LAMPS.pools.push(pool);
+  }
+  // real lights next to each place (a fixed number, so turning them on and off never recompiles the shaders)
+  for (const [px, pz] of centers) {
+    const L = new THREE.PointLight(0xffc98a, 0, 6, 1.5); L.position.set(px + .9, 1.3, pz + 1.3); s.add(L); LAMPS.lights.push(L);
+  }
 }
 
 // one landmark per place
@@ -770,7 +808,7 @@ function applyEnvironment() {
   let zen = lerpC(zenNight, zenDay, day), hor = lerpC(horNight, horDay, day);
   hor.lerp(new THREE.Color(.95, .55, .34).multiplyScalar(.9), dusk * (1 - cover * .7) * .75); zen.lerp(new THREE.Color(.3, .32, .55), dusk * (1 - cover) * .4);
   if (wx.fog) { hor.lerp(new THREE.Color(.62, .64, .66).multiplyScalar(.15 + .85 * day), .8); zen.copy(hor); }
-  scene.fog.color.copy(hor); scene.fog.density = wx.fog ? .045 : .005 + wx.amount * .012 + cover * .002;
+  scene.fog.color.copy(hor); scene.fog.density = wx.fog ? .02 : .005 + wx.amount * .012 + cover * .002;
   const su = sky.material.uniforms; su.sunDir.value.copy(dir); su.sunCol.value.copy(sunCol); su.zen.value.copy(zen); su.hor.value.copy(hor);
   su.cover.value = cover; su.night.value = nightF; su.dusk.value = dusk; su.light.value = .08 + .92 * day;
   const wr = THREE.MathUtils.degToRad(wx.windDir); su.drift.value.set(.0006 + wx.wind * .00012, 0);
@@ -778,9 +816,12 @@ function applyEnvironment() {
   sun.position.copy(controls.target).addScaledVector(lightDir, 70); sun.target.position.copy(controls.target);
   hemi.color.copy(lerpC(new THREE.Color(.35, .45, .75), lerpC(new THREE.Color(.85, .9, 1), new THREE.Color(.9, .9, .92), cover), day));
   hemi.groundColor.copy(lerpC(new THREE.Color(.1, .11, .14), new THREE.Color(.45, .42, .32), day));
-  hemi.intensity = .22 + day * (1.05 + cover * .5) + dusk * .2;
-  moon.intensity = nightF * (1 - cover * .7) * .55;
-  renderer.toneMappingExposure = 1 + nightF * .35;
+  hemi.intensity = .36 + day * (.95 + cover * .5) + dusk * .2;
+  moon.intensity = nightF * (1 - cover * .6) * .75;
+  renderer.toneMappingExposure = 1 + nightF * .5;
+  // street lights come on whenever it's dark: after sunset, before sunrise, in fog or under heavy cloud at low sun
+  const dark = Math.max(smooth(5, -3, alt), wx.fog ? .8 : 0, cover > .85 ? smooth(9, 1, alt) * .8 : 0, wx.amount > .5 ? smooth(12, 2, alt) * .6 : 0);
+  if (LAMPS.bulb) { LAMPS.bulb.emissiveIntensity = dark * 3; LAMPS.poolMat.opacity = dark * .34; for (const L of LAMPS.lights) L.intensity = dark * 7; }
   const glow = smooth(4, -4, alt) * 1.3 + (cover > .8 ? .25 : 0) * smooth(10, 0, alt);
   for (const w of windows) if (w.material.emissive) w.material.emissiveIntensity = w.userData.lamp ? .5 + glow * 1.5 : glow * (.6 + ((w.id * 7) % 5) * .15);
   for (const b of beams) b.visible = nightF > .3 || wx.fog;
@@ -845,7 +886,7 @@ $("today").addEventListener("click", async e => {
 $("today").addEventListener("submit", async e => {
   e.preventDefault(); const name = $("addInput").value.trim(); if (!name) return;
   const t = todayDay(); $("addInput").value = "";
-  if (await send({ op: "add", tab: isoWeek(t).tab, name, date: dated(t), added: ymd(t) }, "Added for today")) refresh(true);
+  if (await send({ op: "add", name }, "Added for today")) refresh(true);
 });
 $("addBtn").addEventListener("click", () => { todayCollapsed = false; store.set("todayCollapsed", false); renderToday(); setTimeout(() => $("addInput")?.focus(), 50); });
 
@@ -1025,13 +1066,13 @@ function frame() {
 }
 
 // ---------- Unlock (same password and token as /todo) ----------
-function showLogin(note) { TOKEN = ""; store.del("token"); $("login").classList.remove("hidden"); for (const id of ["hud", "bar", "today"]) $(id).classList.add("hidden"); $("loginErr").textContent = note || ""; }
+function showLogin(note) { TOKEN = ""; store.del("maptoken"); store.set("useTodoToken", false); $("login").classList.remove("hidden"); for (const id of ["hud", "bar", "today"]) $(id).classList.add("hidden"); $("loginErr").textContent = note || ""; }
 function showApp() { $("login").classList.add("hidden"); for (const id of ["hud", "bar", "today"]) $(id).classList.remove("hidden"); shape(); build(); refresh(!!D); loadWeather(); }
 $("loginForm").addEventListener("submit", async e => {
   e.preventDefault(); const err = $("loginErr"); err.textContent = "Checking…";
   try { const res = await (await fetch(API, { method: "POST", body: JSON.stringify({ op: "login", password: $("pwInput").value }) })).json();
     if (!res.ok) { err.textContent = res.error || "Wrong password"; return; }
-    TOKEN = res.token; store.set("token", TOKEN); err.textContent = ""; showApp();
+    TOKEN = res.token; store.set("maptoken", TOKEN); err.textContent = ""; showApp();
   } catch { err.textContent = "Couldn't reach the sheet. Check your connection."; }
 });
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && TOKEN && Date.now() - (D?.at || 0) > 120000) refresh(true); });
