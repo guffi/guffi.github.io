@@ -230,6 +230,7 @@ html, body, header, nav, .task, .ask, #addbar, #addbar .inner, button { transiti
 .task.first .ring { border-color: var(--accent); }
 .task.first .meta .due { color: var(--accent); }
 
+header h1 .num { color: var(--accent); }
 /* small phones and narrow windows */
 .acts { flex-wrap: wrap; }
 .acts .move { display: flex; gap: 6px; margin-left: auto; }
@@ -521,6 +522,8 @@ function taskHTML(x, arrows, first) {
     '<button class="check" data-act="done" aria-label="' + (x.done ? "Mark not done" : "Done") + '"><span class="ring">' + CHECK + "</span></button></div>" +
     '<div class="acts"><button data-act="tomorrow">Tomorrow</button><button data-act="snooze">Snooze 2d</button><button class="inbox" data-act="inbox">Inbox</button>' + arrowBtns + "</div></li>";
 }
+// The count in the heading ("6 to do today") is in the accent blue.
+function setTitle(text) { document.getElementById("title").innerHTML = esc(text).replace(/^(\d+)/, '<span class="num">$1</span>'); }
 function render() {
   const t = todayDay(), view = document.getElementById("view"), title = document.getElementById("title");
   document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.view === ui.view));
@@ -531,7 +534,7 @@ function render() {
   ui.shown = ui.view;
   if (ui.view === "today") {
     const { open, done } = todayList();
-    title.textContent = open.length ? open.length + " to do today" : "All done";
+    setTitle(open.length ? open.length + " to do today" : "All done");
     const movable = open.filter(x => !x.ask);
     const arrowsOf = x => { if (x.ask) return undefined; const i = movable.indexOf(x); return { up: i > 0, down: i < movable.length - 1 }; };
     view.innerHTML = open.length + done.length ? "<ul>" + open.map((x, i) => taskHTML(x, arrowsOf(x), i === 0)).join("") + done.map(x => taskHTML(x)).join("") + "</ul>"
@@ -541,7 +544,7 @@ function render() {
     const per = d => all.filter(x => x.day === d);
     const list = per(pick).sort((a, b) => a.done - b.done || (ui.doneAt[a.id] || 0) - (ui.doneAt[b.id] || 0));
     const left = list.filter(x => !x.done).length;
-    title.textContent = pick === t + 1 ? "Tomorrow" : pick === t ? "Today" : nice(pick);
+    setTitle(pick === t + 1 ? "Tomorrow" : pick === t ? "Today" : nice(pick));
     view.innerHTML = '<div class="week-head"><button class="icon-btn" data-week="-1" aria-label="Previous week"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg></button>' +
       '<div class="title">Week ' + weekNumber(mon) + "</div>" +
       '<button class="icon-btn" data-week="1" aria-label="Next week"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg></button></div>' +
@@ -556,7 +559,7 @@ function render() {
       : asks.filter(a => a.dec === "Ignore").sort((a, b) => (b.row || 1e6) - (a.row || 1e6));
     const choices = kind === "inbox" ? ["Today", "Tomorrow", "Snooze", "Ignore", "Done"] : kind === "snoozed" ? ["Today", "Tomorrow", "Inbox", "Ignore"] : ["Inbox", "Today"];
     const label = d => (d === "Snooze" ? "Snooze 2d" : d === "Inbox" ? "Back to Inbox" : d);
-    title.textContent = kind === "inbox" ? (waiting.length ? waiting.length + " to triage" : "Inbox") : kind === "snoozed" ? (list.length ? list.length + " snoozed" : "Snoozed") : (list.length ? list.length + " ignored" : "Ignored");
+    setTitle(kind === "inbox" ? (waiting.length ? waiting.length + " to triage" : "Inbox") : kind === "snoozed" ? (list.length ? list.length + " snoozed" : "Snoozed") : (list.length ? list.length + " ignored" : "Ignored"));
     view.innerHTML = list.length ? list.map(a => '<div class="ask" data-ask="' + (a.row || "t:" + a.tmp) + '"><div class="from">' + esc(a.from) + (a.src ? " · " + esc(a.src) : "") + "</div>" +
       (kind === "snoozed" ? '<div class="when">' + (isFinite(a.until) ? "Back " + (a.until === t + 1 ? "tomorrow" : esc(nice(a.until))) : "Snoozed") + "</div>" : "") +
       (a.note ? '<div class="note' + (/^Previously due/.test(a.note) ? " prev" : "") + '">' + esc(a.note) + "</div>" : "") +
