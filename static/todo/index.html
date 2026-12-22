@@ -110,9 +110,11 @@ ul { list-style: none; margin: 0; padding: 0; }
 .acts { display: flex; gap: 6px; margin-top: 10px; }
 .acts button { height: 34px; padding: 0 9px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--surface); font-size: 15px; font-style: italic; color: var(--text); white-space: nowrap; }
 .acts button.inbox { font-style: normal; }
-.acts button.arrow { width: 34px; padding: 0; display: grid; place-items: center; font-style: normal; color: var(--text-2); }
-.acts button.arrow svg { width: 18px; height: 18px; }
-.acts button.arrow.off { visibility: hidden; }
+.acts button.grip { width: 44px; padding: 0; display: grid; place-items: center; font-style: normal; color: var(--text-3); border-color: transparent; background: none; cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; }
+.acts button.grip svg { width: 20px; height: 20px; }
+.task.dragging { position: relative; z-index: 5; background: var(--surface); border-radius: 12px; box-shadow: 0 8px 28px rgba(0,0,0,.16); border-bottom-color: transparent; transition: box-shadow .15s !important; cursor: grabbing; }
+.task.dragging .grip { color: var(--accent); cursor: grabbing; }
+body.drag-on { -webkit-user-select: none; user-select: none; }
 .acts button:active { background: var(--chip); }
 .done .acts { display: none; }
 
@@ -125,6 +127,8 @@ ul { list-style: none; margin: 0; padding: 0; }
 .choices { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .choices button { height: 34px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--surface); font-size: 15px; }
 .choices button.sugg { border-style: dashed; border-color: var(--accent); color: var(--accent); }
+.choices .snz { display: inline-flex; align-items: center; gap: 6px; }
+.choices .snz > span { font-size: 15px; color: var(--text-2); margin-right: 2px; }
 .ask .hint { font-size: 13px; color: var(--text-2); margin-top: 6px; }
 .ask .hint b { color: var(--accent); font-weight: 500; }
 .choices button:active { filter: brightness(.95); }
@@ -239,14 +243,14 @@ header h1 .num { color: var(--accent); }
   header h1 { font-size: 23px; }
   .acts { gap: 5px; }
   .acts button { padding: 0 8px; font-size: 14px; height: 33px; }
-  .acts button.arrow { width: 33px; }
+  .acts button.grip { width: 40px; }
   .choices button { padding: 0 10px; font-size: 14px; }
 }
 @media (max-width: 360px) {
   .badge { margin-left: 2px; padding: 0 4px; }
   .acts, .acts .move { gap: 4px; }
   .acts button { padding: 0 6px; font-size: 13px; height: 32px; }
-  .acts button.arrow { width: 30px; }
+  .acts button.grip { width: 36px; }
 }
 /* tablets and desktop */
 @media (min-width: 760px) {
@@ -500,6 +504,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;"
 const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 const UP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg>';
 const DOWN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
+const GRIP = '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></svg>';
 // arrows: undefined (no arrows), or { up, down } saying which can move
 // A Gmail link from the sheet → the same thread in the Superhuman app (same thread id), through its superhuman:// link.
 function superhumanUrl(link) {
@@ -515,16 +520,18 @@ function taskHTML(x, arrows, first) {
   if (lateBy) bits.push('<span class="late">' + (lateBy === 1 ? "1 day late" : lateBy + " days late") + "</span>");
   if (x.src) bits.push(esc(x.src));
   if (x.link) bits.push(mailA(x.link, "Open in Superhuman"));
-  const arrowBtns = arrows ? '<span class="move"><button class="arrow' + (arrows.up ? "" : " off") + '" data-act="up" aria-label="Move up">' + UP + "</button>" +
-    '<button class="arrow' + (arrows.down ? "" : " off") + '" data-act="down" aria-label="Move down">' + DOWN + "</button></span>" : "";
-  return '<li class="task' + (x.done ? " done" : "") + (first && !x.done ? " first" : "") + '" data-id="' + esc(x.id) + '"><div class="top"><div class="body">' + '<span class="kicker">Up next</span>' +
+  // a grip to drag the task up or down (mouse or finger); arrow keys move it too when the grip has focus
+  const arrowBtns = arrows ? '<span class="move"><button class="grip" data-grip aria-label="Drag to reorder" title="Drag to reorder">' + GRIP + "</button></span>" : "";
+  return '<li class="task' + (x.done ? " done" : "") + (arrows ? " movable" : "") + (first && !x.done ? " first" : "") + '" data-id="' + esc(x.id) + '"><div class="top"><div class="body">' + '<span class="kicker">Up next</span>' +
     '<div class="name">' + esc(x.name) + "</div>" + (bits.length ? '<div class="meta">' + bits.join(" · ") + "</div>" : "") + "</div>" +
     '<button class="check" data-act="done" aria-label="' + (x.done ? "Mark not done" : "Done") + '"><span class="ring">' + CHECK + "</span></button></div>" +
     '<div class="acts"><button data-act="tomorrow">Tomorrow</button><button data-act="snooze">Snooze 2d</button><button class="inbox" data-act="inbox">Inbox</button>' + arrowBtns + "</div></li>";
 }
 // The count in the heading ("6 to do today") is in the accent blue.
 function setTitle(text) { document.getElementById("title").innerHTML = esc(text).replace(/^(\d+)/, '<span class="num">$1</span>'); }
+let drag = null, renderLater = false;
 function render() {
+  if (drag) { renderLater = true; return; }   // never redraw under a finger
   const t = todayDay(), view = document.getElementById("view"), title = document.getElementById("title");
   document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.view === ui.view));
   const waiting = asks.filter(a => a.status === "New" && !a.dec);
@@ -564,7 +571,9 @@ function render() {
       (kind === "snoozed" ? '<div class="when">' + (isFinite(a.until) ? "Back " + (a.until === t + 1 ? "tomorrow" : esc(nice(a.until))) : "Snoozed") + "</div>" : "") +
       (a.note ? '<div class="note' + (/^Previously due/.test(a.note) ? " prev" : "") + '">' + esc(a.note) + "</div>" : "") +
       '<div class="text">' + (a.link ? mailA(a.link, esc(a.ask)) : esc(a.ask)) + "</div>" +
-      '<div class="choices">' + choices.map(d => '<button data-d="' + (d === "Inbox" ? "" : d) + '"' + (kind === "inbox" && a.sugg === d ? ' class="sugg"' : "") + ">" + label(d) + "</button>").join("") + "</div>" +
+      '<div class="choices">' + choices.map(d => kind === "inbox" && d === "Snooze"
+        ? '<span class="snz"><span>Snooze:</span>' + [["2d", 2], ["1w", 7], ["2w", 14]].map(([w, n]) => '<button data-d="Snooze" data-days="' + n + '"' + (a.sugg === "Snooze" && n === 2 ? ' class="sugg"' : "") + ">" + w + "</button>").join("") + "</span>"
+        : '<button data-d="' + (d === "Inbox" ? "" : d) + '"' + (kind === "inbox" && a.sugg === d ? ' class="sugg"' : "") + ">" + label(d) + "</button>").join("") + "</div>" +
       (kind === "inbox" && choices.includes(a.sugg) ? '<div class="hint">Suggested: <b>' + esc(label(a.sugg)) + "</b></div>" : "") + "</div>").join("")
       : '<div class="empty">' + (kind === "inbox" ? "<b>Inbox clear</b>New asks from mail and Slack land here" : kind === "snoozed" ? "<b>Nothing snoozed</b>Snoozed asks wait here until their day" : "<b>Nothing ignored</b>Asks you ignore are kept here") + "</div>";
   }
@@ -601,6 +610,64 @@ function animate(before, switched) {
   });
 }
 
+// ---------- Order: drag a task by its grip, or move it with the arrow keys ----------
+// The new order is saved in column J of the sheet, 1 at the top.
+function saveOrder(ids) {
+  const list = ids.map(id => tasks[id]).filter(Boolean);
+  if (list.length) change({ k: "order", items: list.map((y, n) => ({ ref: y.tmp && !made[y.tmp] ? { tmp: y.tmp, name: y.name } : { tab: y.tab, row: y.row, name: y.name }, rank: n + 1 })) });
+}
+const movableIds = () => [...document.querySelectorAll("#view .task.movable")].map(el => el.dataset.id);
+function slide(el, fromTop) { const dy = fromTop - el.getBoundingClientRect().top; if (!dy) return;   // a neighbour glides into its new place
+  el.style.transition = "none"; el.style.transform = "translateY(" + dy + "px)";
+  requestAnimationFrame(() => { el.style.transition = "transform .18s cubic-bezier(.2,.8,.2,1)"; el.style.transform = ""; }); }
+const viewEl = document.getElementById("view");
+viewEl.addEventListener("pointerdown", e => {
+  const grip = e.target.closest("[data-grip]"); if (!grip || drag || (e.pointerType === "mouse" && e.button !== 0)) return;
+  const li = grip.closest(".task"); e.preventDefault();
+  try { grip.setPointerCapture(e.pointerId); } catch {}
+  drag = { li, grip, id: e.pointerId, start: movableIds().join(), y: e.clientY };
+  li.style.transition = "none"; li.classList.add("dragging"); document.body.classList.add("drag-on");
+  if (navigator.vibrate) navigator.vibrate(8);
+});
+viewEl.addEventListener("pointermove", e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  e.preventDefault();
+  const { li } = drag, y = e.clientY;
+  // swap with the neighbour once the finger passes its middle
+  let moved = true;
+  while (moved) { moved = false;
+    li.style.transform = "";
+    const prev = li.previousElementSibling, next = li.nextElementSibling;
+    if (prev && prev.classList.contains("movable")) { const r = prev.getBoundingClientRect(); if (y < r.top + r.height / 2) { const top = r.top; li.parentNode.insertBefore(li, prev); slide(prev, top); moved = true; continue; } }
+    if (next && next.classList.contains("movable")) { const r = next.getBoundingClientRect(); if (y > r.top + r.height / 2) { const top = r.top; li.parentNode.insertBefore(next, li); slide(next, top); moved = true; } }
+  }
+  const r = li.getBoundingClientRect(), off = Math.max(-r.height, Math.min(r.height, y - (r.top + r.height / 2)));
+  li.style.transform = "translateY(" + off + "px) scale(1.01)";
+  // near the top or bottom edge, the page scrolls along
+  const bar = (document.getElementById("addbar")?.getBoundingClientRect().top) || innerHeight;
+  if (y < 90) scrollBy(0, -10); else if (y > bar - 40) scrollBy(0, 10);
+}, { passive: false });
+function endDrag(e) {
+  if (!drag || (e && e.pointerId !== drag.id)) return;
+  const { li, start } = drag; drag = null;
+  li.classList.remove("dragging"); document.body.classList.remove("drag-on");
+  li.style.transition = "transform .18s cubic-bezier(.2,.8,.2,1)"; li.style.transform = "";
+  const ids = movableIds();
+  if (ids.join() !== start) saveOrder(ids);
+  if (renderLater || ids.join() !== start) { renderLater = false; render(); }
+}
+viewEl.addEventListener("pointerup", endDrag);
+viewEl.addEventListener("pointercancel", endDrag);
+viewEl.addEventListener("lostpointercapture", endDrag);
+viewEl.addEventListener("keydown", e => {   // with the grip focused: arrow up and down move the task
+  const grip = e.target.closest("[data-grip]"); if (!grip || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+  e.preventDefault();
+  const ids = movableIds(), id = grip.closest(".task").dataset.id, i = ids.indexOf(id), j = i + (e.key === "ArrowUp" ? -1 : 1);
+  if (i < 0 || j < 0 || j >= ids.length) return;
+  [ids[i], ids[j]] = [ids[j], ids[i]]; saveOrder(ids);
+  requestAnimationFrame(() => document.querySelector('#view .task[data-id="' + CSS.escape(id) + '"] [data-grip]')?.focus());
+});
+
 // ---------- Taps ----------
 document.getElementById("view").addEventListener("click", e => {
   const t = todayDay();
@@ -608,9 +675,9 @@ document.getElementById("view").addEventListener("click", e => {
   if (week) { ui.weekOff = Math.max(-8, Math.min(12, ui.weekOff + +week.dataset.week)); ui.pick = null; render(); loadWeek(monday(t + 1) + 7 * ui.weekOff); return; }
   const pick = e.target.closest("[data-pick]"); if (pick) { ui.pick = +pick.dataset.pick; dest = ui.pick === t + 1 ? "tomorrow" : "today"; render(); return; }
   const choice = e.target.closest("[data-d]");
-  if (choice) { const key = choice.closest("[data-ask]").dataset.ask, d = choice.dataset.d;
+  if (choice) { const key = choice.closest("[data-ask]").dataset.ask, d = choice.dataset.d, days = +choice.dataset.days || 2;
     const a = key.startsWith("t:") ? asks.find(y => y.tmp === key.slice(2)) : asks.find(y => y.row === +key);
-    if (a) leave(choice.closest("[data-ask]"), () => { change({ k: "decide", row: a.row, id: a.id, tmp: a.row ? undefined : a.tmp, d, until: d === "Snooze" ? dated(t + 2) : "" }); toast({ Today: "Added to today", Tomorrow: "Added to tomorrow", Snooze: "Snoozed to " + nice(t + 2), Ignore: "Ignored", Done: "Marked done", "": "Back in the Inbox" }[d]); }); return; }
+    if (a) leave(choice.closest("[data-ask]"), () => { change({ k: "decide", row: a.row, id: a.id, tmp: a.row ? undefined : a.tmp, d, until: d === "Snooze" ? dated(t + days) : "" }); toast({ Today: "Added to today", Tomorrow: "Added to tomorrow", Snooze: "Snoozed to " + nice(t + days), Ignore: "Ignored", Done: "Marked done", "": "Back in the Inbox" }[d]); }); return; }
   const act = e.target.closest("[data-act]"); if (!act) return;
   const row = act.closest("[data-id]"), id = row.dataset.id, kind = act.dataset.act;
   if (id.startsWith("ask#")) {   // a task that came from the Inbox
@@ -627,13 +694,6 @@ document.getElementById("view").addEventListener("click", e => {
   if (kind === "inbox") {   // the task leaves its week tab and waits in the Inbox, with its mail link
     const tmp = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     leave(row, () => { change({ k: "inbox", tmp, name: x.name, link: x.link || "", added: ymd(t) }); change({ k: "remove", ref }); toast("Moved to the Inbox"); });
-    return;
-  }
-  if (kind === "up" || kind === "down") {   // reorder today's open tasks; the order is saved in column J of the sheet
-    const list = todayList().open.filter(y => !y.ask), i = list.indexOf(x), j = i + (kind === "up" ? -1 : 1);
-    if (i < 0 || j < 0 || j >= list.length) return;
-    [list[i], list[j]] = [list[j], list[i]];
-    change({ k: "order", items: list.map((y, n) => ({ ref: y.tmp && !made[y.tmp] ? { tmp: y.tmp, name: y.name } : { tab: y.tab, row: y.row, name: y.name }, rank: n + 1 })) });
     return;
   }
   if (kind === "done") {
