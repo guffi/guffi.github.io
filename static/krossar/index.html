@@ -47,10 +47,32 @@ progress{accent-color:#f6faf1;border:none;height:3px;width:min(74vw,284px);borde
 progress::-webkit-progress-bar{background:transparent}progress::-webkit-progress-value{background:#f8eaca}
 #loading{z-index:90}.panel{max-height:70vh;overflow-y:auto}body>canvas{display:block;touch-action:none}nav,.panel{overscroll-behavior:contain}
 @media (max-width:390px){h1{font-size:32px}.tools .icon{width:34px}.rail #locations{font-size:13px}}
+#fly[aria-pressed=true]{color:#1b352d;background:var(--ivory)}
+#flightPanel{position:fixed;z-index:4;right:26px;bottom:29px;display:grid;grid-template-columns:42px 88px 42px;align-items:center;text-align:center;padding:4px;border-radius:26px;background:var(--panel);backdrop-filter:var(--blur);border:var(--line);font-size:13px;font-variant-numeric:tabular-nums}
+#flightPanel button{border-radius:24px;min-height:40px;font-size:20px;touch-action:none}
+#flightPanel button:disabled{opacity:.42}
+#flightPanel .lift{display:none;font-size:12px}
+#flightPanel output{font-weight:600}
+#notice{position:fixed;top:31%;left:50%;transform:translateX(-50%);background:#102729de;padding:10px 16px;border-radius:22px;text-align:center;z-index:5;pointer-events:none}
+@media(max-width:1120px){#compass{display:none}}
+@media(pointer:coarse),(max-width:780px){
+ #flightPanel{right:14px;bottom:98px;grid-template-columns:39px 74px 39px;font-size:12px;border-radius:21px}
+ #flightPanel .lift{display:block;grid-column:span 1}
+ #flightPanel .lift:last-child{grid-column:3}
+ #flightPanel .lift:first-of-type{grid-column:1}
+ #flightPanel #rise{grid-row:2;grid-column:1/3;text-align:left;padding-left:17px}
+ #flightPanel #sink{grid-column:2/4;grid-row:2;margin-left:37px}
+ #flightPanel #rise{width:75px}
+ .pad{z-index:4}
+}
+@media(max-width:780px){.tools #fly:not(#locations){font-size:12px;width:43px}.tools #fly svg{display:none}}
+@media(max-height:490px){#flightPanel{bottom:59px}}
+@media(max-width:349px){#flightPanel{right:5px}.pad{left:5px;grid-template-columns:repeat(3,36px)}}
 </style>
 <header><div><h1>Krossar</h1><small id="where">Snæfellsnes · Ísland</small></div><div id="compass"></div>
 <div class="tools">
 <button id="help" aria-label="How to walk"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4.5 2.6C12 12.5 12 13 12 14m0 2.4v.2"/></svg>How to walk</button>
+<button id="fly" title="Free flight (F)" aria-label="Free flight" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 10 21 3l-7 18-3-8-8-3zm8 3 10-10"/></svg><span>Fly</span></button>
 <button id="mode" aria-label="Aerial view"></button>
 <button class="icon" id="extras" aria-label="More options" aria-expanded="false"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>
 </div></header>
@@ -59,6 +81,8 @@ progress::-webkit-progress-bar{background:transparent}progress::-webkit-progress
 <dialog aria-label="How to walk"><div class="guide"><div><strong>Walking around Krossar</strong><button id="close" type="button">Close ×</button></div>
 <p>Drag to look around. Walk using the arrows on the screen or the arrow keys on your keyboard. You can also use W, A, S and D.</p>
 <p>Select a place at the bottom to jump there, or use the side arrows to visit each place in turn.</p>
+<p>Choose <b>Fly</b> or press F to take off. Drag to steer, then use WASD or the arrows to fly. E rises and Q descends. Tap + or − to adjust speed or hold Shift to boost. On touchscreens hold Up or Down to change altitude.</p>
+<p>Choose <b>Land</b> or press F over open ground to walk. The 10 × 10 km area includes sea. Press Escape or choose Farmyard to return home.</p>
 <p>Try <b>Aerial view</b> for a look from above. Drag to turn and pinch or scroll to zoom.</p>
 <p>Choose <b>Explore</b> for smoother movement or <b>Photorealistic</b> for more detail.</p>
 <p class="about">Reconstructed from family photographs and sketches. Some rooms and furnishings are approximate. Choose Coastal bank to walk down to the beach. Zoom out in Aerial view to see the surrounding coast. Terrain adapted from ArcticDEM v4.1 (Porter et al., Polar Geospatial Center) and shoreline data from Náttúrufræðistofnun IS 50V, CC BY 4.0. Contains modified Copernicus Sentinel data (2023). Water level and building foundations are estimated.</p></div></dialog>
@@ -71,6 +95,10 @@ progress::-webkit-progress-bar{background:transparent}progress::-webkit-progress
 <button id="more" class="icon" aria-label="Next place"><svg viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></svg></button>
 </div>
 </footer>
+<div id="flightPanel" hidden aria-label="Flight controls">
+<button id="slower" aria-label="Fly slower">−</button><output id="rate"></output><button id="faster" aria-label="Fly faster">+</button>
+<button class="lift" id="rise" data-k="e">↑ Up</button><button class="lift" id="sink" data-k="q">↓ Down</button>
+</div><div id="notice" role="status" hidden></div>
 <nav hidden aria-label="Places"></nav>
 <button id="restore" class="pill" hidden>Controls</button>
 <div class=pad><button data-k=w>↑</button><button data-k=a>←</button><button data-k=s>↓</button><button data-k=d>→</button></div>
@@ -2653,7 +2681,26 @@ function stair(x,z){
  }
  return f
 }
+// Interpolate the same two triangles that PlaneGeometry draws in each nonuniform cell.
+const gridPos=terrain.attributes.position, stride=585
+function gridIndex(a){
+ let lo=0,hi=stride-1
+ while(hi-lo>1){let mid=(lo+hi)>>1;if(gridPos.getX(mid)<=a)lo=mid;else hi=mid}
+ return lo
+}
+function altitude(x,z){
+ const i=gridIndex(x),j=gridIndex(z),k=i+j*stride
+ const u=(x-gridPos.getX(i))/(gridPos.getX(i+1)-gridPos.getX(i))
+ const v=(z-gridPos.getZ(j*stride))/(gridPos.getZ((j+1)*stride)-gridPos.getZ(j*stride))
+ const b=gridPos.getY(k+stride),c=gridPos.getY(k+1)
+ return u+v<=1?gridPos.getY(k)*(1-u-v)+c*u+b*v:
+    gridPos.getY(k+stride+1)*(u+v-1)+c*(1-v)+b*(1-u)
+}
+const regionCos=Math.cos(166.687*pi/180),regionSin=Math.sin(166.687*pi/180)
+function projected(x,z){return [regionCos*x-regionSin*z-3.531,regionSin*x+regionCos*z-2.367]}
+function inside(x,z){const [u,v]=projected(x,z);return Math.max(Math.abs(u),Math.abs(v))<=5000}
 function level(x,z){
+ if(Math.max(Math.abs(x),Math.abs(z))>125)return altitude(x,z)
  const f=stair(x,z)
  if(f==='G')return B+(H-B)*(footZ-z)/(footZ-runEnds.G)
  if(f==='T')return H+(upper-H)*(footZ-z)/(footZ-runEnds.T)
@@ -2666,20 +2713,73 @@ function level(x,z){
  return height(x,z)
 }
 
+let flying=false,flyY=0,gear=2,noticeTimer,lastNotice=0
+const rates=[5,15,40,100,250,500]
+function notifyTravel(msg){
+ const el=$('#notice')
+ if(!el.hidden&&el.textContent===msg&&performance.now()-lastNotice<850)return
+ lastNotice=performance.now();el.hidden=false;el.textContent=msg
+ clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>el.hidden=true,1700)
+}
+function updateRate(delta=0){
+ gear=clamp(gear+delta,0,rates.length-1)
+ $('#rate').textContent=(rates[gear]*(keys.shift?3:1))+' m/s'
+ $('#slower').disabled=gear===0;$('#faster').disabled=gear===rates.length-1
+}
+function flyFloor(x,z){
+ let floor=Math.max(-6.3,altitude(x,z))+2
+ if(Math.abs(x)<6&&Math.abs(z)<7)floor=Math.max(floor,9)
+ if(Math.abs(x)<23&&z>6&&z<26)floor=Math.max(floor,7)
+ return floor
+}
+function toggleFlying(){
+ if(!outerHeights){notifyTravel('Flight needs a browser with terrain decompression support.');return}
+ if(flying){
+  if(altitude(X,Z)<-6.15){notifyTravel('Over water · fly inland to land');return}
+  if((Math.abs(X)<6&&Math.abs(Z)<8)||blocked(X,Z,walls,.35)||blocked(X,Z,lowWalls,.35)){
+   notifyTravel('Move clear of the buildings to land');return
+  }
+  flying=false;pitch=clamp(pitch,-.48,.46)
+ }else{
+  if(air){X=C.position.x;Z=C.position.z;flyY=C.position.y}
+  else {flyY=flyFloor(X,Z)+24;pitch=-.25}
+  flying=true;air=false;flyY=Math.max(flyY,flyFloor(X,Z))
+ }
+ active='';flight='';lower=false;upstairs=false;zoom=1;keys={};dirty=true
+ $('#notice').hidden=true
+ ui()
+}
+function flyStep(side,forward,vertical,dt){
+ const len=Math.max(1,Math.hypot(side,forward,vertical))
+ const d=rates[gear]*(keys.shift?3:1)*dt/len
+ const x=X+d*(side*cos(yaw)-forward*sin(yaw)*cos(pitch))
+ const z=Z-d*(side*sin(yaw)+forward*cos(yaw)*cos(pitch))
+ const [u,v]=projected(x,z),a=clamp(u,-4999.999,4999.999)+3.531,b=clamp(v,-4999.999,4999.999)+2.367
+ if(!inside(x,z))notifyTravel('Map edge · turn back toward the farm')
+ X=a*regionCos+b*regionSin;Z=-a*regionSin+b*regionCos
+ flyY=clamp(flyY+d*(vertical+forward*sin(pitch)),flyFloor(X,Z),3500)
+}
 function jump(n){
+ flying=false;$('#notice').hidden=true
 flight='';lower=['Kitchen','Dining room','Ground stairs','Hall','WC','Main entrance'].includes(n);upstairs=['Bedroom 1','Bedroom 2','Landing'].includes(n);air=n==='Aerial';active=n;zoom=n==='Snæfellsjökull'?4.8:n==='Faxaflói'?1.32:1
 if(air){yaw=.33;pitch=-.69;dist=innerWidth<700?80:60}else [X,Z,yaw,pitch]=views[n]
 keys={};ui();dirty=true}
 function ui(){
+ $('#fly').setAttribute('aria-pressed',flying)
+ $('#fly').setAttribute('aria-label',flying?'Land':'Free flight')
+ $('#fly span').textContent=flying?'Land':'Fly'
+ $('#fly').title=flying?'Land (F)':'Free flight (F)'
+ $('#flightPanel').hidden=!flying
+ updateRate()
  if(active&&active!=='Aerial')currentIndex=route.indexOf(active)
- $('#number').textContent=air?'↗':String(currentIndex+1).padStart(2,'0')
- $('#current').textContent=active||'Free walk'
+ $('#number').textContent=flying?'✈':air?'↗':String(currentIndex+1).padStart(2,'0')
+ $('#current').textContent=active||(flying?'Free flight':'Free walk')
 
  mode.textContent=air?'↓  Walk':'↗  Aerial view'
 if(mode.setAttribute){
  mode.setAttribute('aria-label',air?'Return to walk':'Aerial view')
  mode.innerHTML='<svg viewBox="0 0 24 24"><path d="'+(air?'M3 11 12 3 21 11 M6 9v12h12V9 M10 21v-7h4v7':'M2 8 12 3 22 8 12 13z M2 12l10 5 10-5M2 16l10 5 10-5')+'"/></svg>'+(air?'Walk':'Aerial view')}
- hint.textContent=air?'Drag to orbit   ·   Scroll to zoom   ·   Select a place to walk':'Drag to look around   ·   WASD or arrows to walk   ·   Scroll to zoom'
+ hint.textContent=flying?'WASD fly · Drag to steer · Q / E down / up · + / − speed · Shift boost · F land':air?'Drag to orbit   ·   Scroll to zoom   ·   Select a place to walk':'Drag to look around   ·   WASD or arrows to walk   ·   Scroll to zoom'
 for(let x of nav.children){x.classList.toggle('on',x.textContent===active);if(x.textContent===active&&x.scrollIntoView)x.scrollIntoView({block:'nearest',inline:'nearest'})}}
 for(let n of route){let e=document.createElement('button');e.textContent=n;e.onclick=()=>jump(n);nav.append(e)}
 mode.onclick=()=>jump(air?route[currentIndex]:'Aerial')
@@ -2688,12 +2788,19 @@ const $=q=>document.querySelector(q)
 $('#back').onclick=()=>nav.scrollBy({left:-nav.clientWidth*.71,behavior:'smooth'})
 $('#more').onclick=()=>nav.scrollBy({left:nav.clientWidth*.71,behavior:'smooth'})
 
+$('#fly').onclick=toggleFlying
+$('#faster').onclick=()=>updateRate(1)
+$('#slower').onclick=()=>updateRate(-1)
 jump('Farmyard')
 onresize=sizeScene;onresize()
-onkeydown=e=>{let k=e.key.toLowerCase();if($('dialog').open)return;if(k==='escape'){if(!nav.hidden)$('#locations').click();else if(!$('#menu').hidden)$('#extras').click();else jump('Farmyard')};keys[k]=true}
-onkeyup=e=>keys[e.key.toLowerCase()]=false
-onblur=()=>{keys={};drag=null}
-for(let e of document.querySelectorAll('.pad button')){
+onkeydown=e=>{let k=e.key.toLowerCase();if($('dialog').open)return
+if(k==='f'){if(!e.repeat){nav.hidden=true;$('#menu').hidden=true;toggleFlying()}return}
+if(flying&&['+','=','-','_'].includes(k)&&!e.ctrlKey&&!e.metaKey){e.preventDefault();updateRate(k==='-'||k==='_'?-1:1);return}
+if(k==='shift'){keys.shift=true;updateRate()}
+if(k==='escape'){if(!nav.hidden)$('#locations').click();else if(!$('#menu').hidden)$('#extras').click();else jump('Farmyard')};keys[k]=true}
+onkeyup=e=>{keys[e.key.toLowerCase()]=false;if(e.key==='Shift')updateRate()}
+onblur=()=>{keys={};drag=null;updateRate()}
+for(let e of document.querySelectorAll('.pad button,.lift')){
 e.onpointerdown=a=>{e.setPointerCapture(a.pointerId);keys[e.dataset.k]=true}
 e.onlostpointercapture=()=>keys[e.dataset.k]=false}
 canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY]}
@@ -2712,7 +2819,10 @@ function blocked(x,z,list,padding=.145){
  return false
 }
 function valid(x,z){
- if(!Number.isFinite(x+z)||Math.abs(x)>130||Math.abs(z)>145||height(x,z)<-6.16)return false
+ if(!Number.isFinite(x+z))return false
+ if(!inside(x,z)){notifyTravel('Map edge · turn back toward the farm');return false}
+ if(Math.max(Math.abs(x),Math.abs(z))>125)return !!outerHeights&&altitude(x,z)>=-6.16
+ if(height(x,z)<-6.16)return false
  if(Math.abs(level(x,z)-level(X,Z))>(z< -16?.45:.205))return false
  if(stair(x,z))return true
  if(flight){
@@ -2751,7 +2861,7 @@ function walkTo(x,z){
  X=x;Z=z
 }
 function move(side,forward){
- if(air){yaw+=side*.55;dist-=forward*5;return}
+ if(air){yaw+=side*.55;dist*=Math.exp(-forward*.34);return}
 
 
  const n=Math.max(1,Math.ceil(Math.hypot(side,forward)/.052))
@@ -2765,6 +2875,7 @@ function move(side,forward){
 }
 function walkingPace(){
  if(air)return keys.shift?5:3
+ if(keys.shift&&Math.hypot(X,Z)>40)return 15
  const onSteps=!!flight||entry(X,Z)||Z>5&&Z<7.45&&X>.43&&X<2.35
  if(onSteps)return keys.shift?1.39:.925
  const enclosed=lower||upstairs||Math.abs(X)<=4.88&&Math.abs(Z)<5.05
@@ -2776,16 +2887,20 @@ requestAnimationFrame(draw)
 if(!assetsReady||document.hidden)return
 let dt=Math.min(.15,(now-last)/1000);last=now
 let a=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0),s=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)
-if(a||s){let speed=dt*walkingPace()/Math.hypot(a,s);move(s*speed,a*speed);dirty=true}
+if(flying){
+ const lift=(keys.e?1:0)-(keys.q?1:0)
+ if(a||s||lift){flyStep(s,a,lift,dt);dirty=true}
+}else if(a||s){let speed=dt*walkingPace()/Math.hypot(a,s);move(s*speed,a*speed);dirty=true}
 if(!dirty&&(typeof makePrevious==="function"||Z>-17||air||document.hidden||now-clock.value*1000<82))return;dirty=false;clock.value=now/1000
 pitch=Math.max(-1.54,Math.min(air?-.13:1.41,pitch));dist=Math.max(23,Math.min(3200,dist))
-if(air){C.position.set(Math.sin(yaw)*Math.cos(pitch)*dist,2-Math.sin(pitch)*dist,5+Math.cos(yaw)*Math.cos(pitch)*dist);C.lookAt(0,2,5)}
+if(flying){C.position.set(X,flyY,Z);C.rotation.set(pitch,yaw,0,'YXZ')}
+else if(air){C.position.set(Math.sin(yaw)*Math.cos(pitch)*dist,2-Math.sin(pitch)*dist,5+Math.cos(yaw)*Math.cos(pitch)*dist);C.lookAt(0,2,5)}
 else{C.position.set(X,level(X,Z)+1.58,Z);C.rotation.set(pitch,yaw,0,'YXZ')}
 
-let indoors=!air&&Math.abs(X)<4.87&&Math.abs(Z)<3.58
-$('#where').textContent=!indoors?'SNÆFELLSNES　·　ÍSLAND':flight?'STAIRS':upstairs?'TOP FLOOR':lower?'GROUND FLOOR':'MAIN FLOOR'
+let indoors=!flying&&!air&&Math.abs(X)<4.87&&Math.abs(Z)<3.58
+$('#where').textContent=flying?Math.round(flyY-Math.max(-6.3,altitude(X,Z)))+' M HIGH · '+(Math.hypot(X,Z)/1000).toFixed(2)+' KM HOME':!indoors?'SNÆFELLSNES　·　ÍSLAND':flight?'STAIRS':upstairs?'TOP FLOOR':lower?'GROUND FLOOR':'MAIN FLOOR'
 water.visible=true
-const nextClip=air?Math.max(.15,dist*.004):.045;
+const nextClip=flying?clamp((flyY-altitude(X,Z))*.003,.1,3):air?Math.max(.15,dist*.004):.045;
 if(C.zoom!==zoom||C.near!==nextClip){C.near=nextClip;C.zoom=zoom;C.updateProjectionMatrix()}
 let bearing=((163-yaw*180/pi)%360+360)%360;document.querySelector('#compass').textContent=['N','NE','E','SE','S','SW','W','NW'][Math.round(bearing/45)%8]+'  '+String(Math.round(bearing)%360).padStart(3,'0')+'°';sky.position.copy(C.position);paint(indoors);document.querySelector('#loading').style.display='none'}
 requestAnimationFrame(draw)
@@ -2794,7 +2909,7 @@ if(typeof window!=='undefined'&&window.document){
  const hideOptions=()=>{nav.hidden=true;$('#menu').hidden=true;$('#locations').setAttribute('aria-expanded',false);$('#extras').setAttribute('aria-expanded',false)}
  $('#locations').onclick=()=>{let h=nav.hidden;hideOptions();nav.hidden=!h;$('#locations').setAttribute('aria-expanded',h);if(h)nav.querySelector('.on')?.scrollIntoView({block:'nearest'})}
  $('#extras').onclick=()=>{let h=$('#menu').hidden;hideOptions();$('#menu').hidden=!h;$('#extras').setAttribute('aria-expanded',h)}
- $('#help').onclick=()=>{hideOptions();$('dialog').showModal()}
+ $('#help').onclick=()=>{keys={};hideOptions();$('dialog').showModal()}
  $('#close').onclick=()=>$('dialog').close()
  $('dialog').onclick=e=>{if(e.target===$('dialog'))$('dialog').close()}
  const shareLink=$('#share')
@@ -2819,7 +2934,7 @@ if(typeof window!=='undefined'&&window.document){
  if(!document.fullscreenEnabled)fs.hidden=true
  fs.onclick=()=>{hideOptions();document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}
  document.onfullscreenchange=()=>{fs.textContent=document.fullscreenElement?'Leave full screen':'Full screen'}
- function bare(flag){hideOptions();$('#restore').hidden=!flag;for(let e of document.querySelectorAll('header,footer,.pad'))e.hidden=flag}
+ function bare(flag){hideOptions();$('#restore').hidden=!flag;for(let e of document.querySelectorAll('header,footer,.pad,#flightPanel'))e.hidden=flag||e.id==='flightPanel'&&!flying}
  $('#hide').onclick=()=>bare(true);$('#restore').onclick=()=>bare(false)
  let fromHash;try{fromHash=decodeURIComponent(location.hash.slice(1))}catch{}
  if(route.includes(fromHash))jump(fromHash)
