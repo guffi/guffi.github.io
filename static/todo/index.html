@@ -215,6 +215,17 @@ button { transition: background-color .15s, border-color .15s, color .15s, trans
 /* toast slides up and fades */
 #toast { opacity: 0; pointer-events: none; transform: translate(-50%, 14px); transition: opacity .2s, transform .28s var(--ease); }
 #toast.show { opacity: 1; pointer-events: auto; transform: translate(-50%, 0); }
+/* Undo: on a phone it sits in the bottom-right corner, above the add bar; on a desktop it floats beside the row that changed */
+#toast.corner { left: auto; right: 12px; transform: translateY(14px); }
+#toast.corner.show { transform: translateY(0); }
+#toast.beside { bottom: auto; transform: translateX(8px); }
+#toast.beside.show { transform: translateX(0); }
+#toast .undo { display: inline-flex; align-items: center; gap: 8px; height: 32px; margin: -6px -6px -6px 0; padding: 0 8px 0 10px; border-radius: 8px; }
+#toast .undo:active { background: rgba(127,127,127,.18); }
+#toast .tick { position: relative; width: 22px; height: 22px; display: grid; place-items: center; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+#toast .tick svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+#toast .tick circle { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-dasharray: 59.7; stroke-dashoffset: 0; stroke-linecap: round; }
+#toast .tick .track { opacity: .25; }
 
 /* Today / Tomorrow / Inbox chips only while adding: the box has focus, holds text, or the mic is on */
 .dest { max-height: 0; opacity: 0; margin-bottom: 0; transform: translateY(8px); overflow: hidden; pointer-events: none;
@@ -677,15 +688,19 @@ document.getElementById("view").addEventListener("click", e => {
   const choice = e.target.closest("[data-d]");
   if (choice) { const key = choice.closest("[data-ask]").dataset.ask, d = choice.dataset.d, days = +choice.dataset.days || 2;
     const a = key.startsWith("t:") ? asks.find(y => y.tmp === key.slice(2)) : asks.find(y => y.row === +key);
-    if (a) leave(choice.closest("[data-ask]"), () => { change({ k: "decide", row: a.row, id: a.id, tmp: a.row ? undefined : a.tmp, d, until: d === "Snooze" ? dated(t + days) : "" }); toast({ Today: "Added to today", Tomorrow: "Added to tomorrow", Snooze: "Snoozed to " + nice(t + days), Ignore: "Ignored", Done: "Marked done", "": "Back in the Inbox" }[d]); }); return; }
+    if (a) { const el = choice.closest("[data-ask]"), near = el.getBoundingClientRect(), was = { d: a.dec, until: isFinite(a.until) ? dated(a.until) : "" }, who = { row: a.row, id: a.id, tmp: a.row ? undefined : a.tmp };
+      leave(el, () => { change({ k: "decide", ...who, d, until: d === "Snooze" ? dated(t + days) : "" });
+        toast({ Today: "Added to today", Tomorrow: "Added to tomorrow", Snooze: "Snoozed to " + nice(t + days), Ignore: "Ignored", Done: "Marked done", "": "Back in the Inbox" }[d], "Undo", () => change({ k: "decide", ...who, ...was }), near); }); }
+    return; }
   const act = e.target.closest("[data-act]"); if (!act) return;
   const row = act.closest("[data-id]"), id = row.dataset.id, kind = act.dataset.act;
   if (id.startsWith("ask#")) {   // a task that came from the Inbox
     const a = asks.find(y => y.row === +id.slice(4)); if (!a) return;
     const d = kind === "done" ? (a.dec === "Done" ? "Today" : "Done") : kind === "tomorrow" ? "Tomorrow" : kind === "inbox" ? "" : "Snooze";
     if (d === "Done") { ui.doneAt[id] = Date.now(); store.set("doneAt", ui.doneAt); }
-    const go = () => { change({ k: "decide", row: a.row, id: a.id, tmp: a.row ? undefined : a.tmp, d, until: d === "Snooze" ? dated(t + 2) : "" });
-      if (kind !== "done") toast(d === "Tomorrow" ? "Moved to tomorrow" : d === "" ? "Back in the Inbox" : "Snoozed to " + nice(t + 2)); };
+    const near = row.getBoundingClientRect(), was = { d: a.dec, until: isFinite(a.until) ? dated(a.until) : "" }, who = { row: a.row, id: a.id, tmp: a.row ? undefined : a.tmp };
+    const go = () => { change({ k: "decide", ...who, d, until: d === "Snooze" ? dated(t + 2) : "" });
+      toast(d === "Done" ? "Done" : d === "Today" ? "Not done" : d === "Tomorrow" ? "Moved to tomorrow" : d === "" ? "Back in the Inbox" : "Snoozed to " + nice(t + 2), "Undo", () => change({ k: "decide", ...who, ...was }), near); };
     if (kind === "done") go(); else leave(row, go);
     return;
   }
@@ -693,16 +708,20 @@ document.getElementById("view").addEventListener("click", e => {
   const ref = x.tmp && !made[x.tmp] ? { tmp: x.tmp, name: x.name } : { tab: x.tab, row: x.row, name: x.name };
   if (kind === "inbox") {   // the task leaves its week tab and waits in the Inbox, with its mail link
     const tmp = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-    leave(row, () => { change({ k: "inbox", tmp, name: x.name, link: x.link || "", added: ymd(t) }); change({ k: "remove", ref }); toast("Moved to the Inbox"); });
+    const near = row.getBoundingClientRect();
+    leave(row, () => { change({ k: "inbox", tmp, name: x.name, link: x.link || "", added: ymd(t) }); change({ k: "remove", ref });
+      toast("Moved to the Inbox", "Undo", () => { const back = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+        change({ k: "decide", tmp, d: "Ignore" }); change({ k: "add", tmp: back, tab: tabOf(x.day), name: x.name, day: x.day, added: ymd(t) }); }, near); });
     return;
   }
+  const near = row.getBoundingClientRect();
   if (kind === "done") {
-    if (!x.done) ui.doneAt[id] = Date.now(); else delete ui.doneAt[id];
-    store.set("doneAt", ui.doneAt);
-    change({ k: "done", ref, value: !x.done });
+    const value = !x.done, flip = v => { if (v) ui.doneAt[id] = Date.now(); else delete ui.doneAt[id]; store.set("doneAt", ui.doneAt); change({ k: "done", ref, value: v }); };
+    flip(value);
+    toast(value ? "Done" : "Not done", "Undo", () => flip(!value), near);
   } else {
-    const to = t + (kind === "tomorrow" ? 1 : 2);
-    const go = () => { change({ k: "move", ref, day: to }); toast((kind === "tomorrow" ? "Moved to " : "Snoozed to ") + nice(to)); };
+    const to = t + (kind === "tomorrow" ? 1 : 2), from = x.day;
+    const go = () => { change({ k: "move", ref, day: to }); toast((kind === "tomorrow" ? "Moved to " : "Snoozed to ") + nice(to), "Undo", () => change({ k: "move", ref, day: from }), near); };
     if (to === x.day) go(); else leave(row, go);
   }
 });
@@ -796,10 +815,33 @@ mic.addEventListener("click", () => {
 
 // ---------- Little things ----------
 let toastTimer;
-function toast(msg, label, fn) {
-  const el = document.getElementById("toast"); el.innerHTML = "<span>" + esc(msg) + "</span>";
-  if (label) { const b = document.createElement("button"); b.textContent = label; b.onclick = () => { el.classList.remove("show"); fn(); }; el.appendChild(b); }
-  el.classList.add("show"); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("show"), label ? 5000 : 2200);
+const UNDO_MS = 3000;
+function toast(msg, label, fn, near) {
+  const el = document.getElementById("toast"); clearTimeout(toastTimer); cancelAnimationFrame(toast.raf);
+  el.innerHTML = "<span>" + esc(msg) + "</span>"; el.classList.remove("corner", "beside"); el.style.top = el.style.left = "";
+  if (!label) { el.classList.add("show"); toastTimer = setTimeout(() => el.classList.remove("show"), 2200); return; }
+  const b = document.createElement("button"); b.className = "undo";
+  b.innerHTML = esc(label) + '<span class="tick"><svg viewBox="0 0 22 22"><circle class="track" cx="11" cy="11" r="9.5"/><circle class="ring" cx="11" cy="11" r="9.5"/></svg><span class="n">3</span></span>';
+  b.onclick = () => { cancelAnimationFrame(toast.raf); el.classList.remove("show"); fn(); };
+  el.appendChild(b);
+  // where: beside the changed row on a wide screen with a mouse, else the bottom-right corner
+  const wide = matchMedia("(hover: hover) and (min-width: 760px)").matches;
+  if (wide && near && near.height) {
+    el.classList.add("beside"); el.style.visibility = "hidden"; el.classList.add("show");
+    const w = el.offsetWidth, h = el.offsetHeight;
+    el.style.left = Math.min(innerWidth - w - 12, near.right + 12) + "px";
+    el.style.top = Math.max(12, Math.min(innerHeight - h - 160, near.top + near.height / 2 - h / 2)) + "px";
+    el.classList.remove("show"); void el.offsetWidth; el.style.visibility = "";
+  } else el.classList.add("corner");
+  el.classList.add("show");
+  const ring = b.querySelector(".ring"), n = b.querySelector(".n");
+  let left = UNDO_MS, last = performance.now(), held = false;
+  el.onpointerenter = el.onpointerdown = () => { held = true; }; el.onpointerleave = () => { held = false; };
+  const step = now => { if (!held) left -= now - last; last = now;
+    ring.style.strokeDashoffset = String(59.7 * (1 - Math.max(0, left) / UNDO_MS)); n.textContent = Math.max(1, Math.ceil(left / 1000));
+    if (left <= 0) { el.classList.remove("show"); return; }
+    toast.raf = requestAnimationFrame(step); };
+  toast.raf = requestAnimationFrame(step);
 }
 function status() {
   const el = document.getElementById("sync");
