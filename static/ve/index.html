@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<title>Valle Encantado · Shared terrain map</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0b2930;color:#f9fbf5;font-family:system-ui,-apple-system,sans-serif}
+#gate{isolation:isolate;display:grid;place-items:center;min-height:100vh;min-height:100dvh;position:relative;padding:36px 20px;background:radial-gradient(ellipse at 72% 45%,#245458,#0b2930 74%);overflow:hidden}
+#lines{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+#login{background:#f7f8f1;color:#153a34;border:1px solid #f7f9f2a0;border-radius:22px;width:min(405px,100%);padding:36px 34px 29px;box-shadow:0 20px 72px #00191f60}
+#login header{display:flex;gap:11px;align-items:center;color:#216555;font-size:12px;font-weight:740;letter-spacing:1.4px;text-transform:uppercase}
+#login h1{font:normal clamp(34px,8vw,43px)/1.12 Georgia,serif;letter-spacing:-1.5px;margin:21px 0 6px}
+#login p{color:#526d65;line-height:1.55;font-size:15px;margin:0}
+#login label{display:block;font-size:14px;font-weight:650;margin:28px 0 8px}
+#login input,#login button{width:100%;padding:14px;font:inherit;border:1px solid #b3c6be;border-radius:10px;background:white;color:#103d31}
+#login input:focus-visible,#login button:focus-visible{outline:3px solid #e1a545;outline-offset:2px}
+#login button{border:none;background:#126352;color:white;font-weight:650;cursor:pointer;margin:12px 0 16px}
+#login button:hover{background:#0c5045}#login button:disabled{opacity:.75;cursor:progress}
+#login .small{font-size:13px}#login #alert{color:#923a24;font-size:14px;margin-bottom:8px}#login #alert:empty{display:none}
+#login a{display:block;color:#155847;margin:12px 0}#login [hidden]{display:none}
+@media(max-width:420px){#login{padding:30px 24px 25px}}
+</style></head>
+<body>
+<main id="gate"><canvas id="lines" aria-hidden="true"></canvas>
+<form id="login" method="post">
+<header><svg width="38" height="26" viewBox="0 0 38 26" stroke="currentColor" stroke-width="1.8" fill="none"><path d="M2 23 15 3l7 11 6-8 9 17H2Zm6 0 7-11 7 11m0-9-6 9m10-6 3-4 5 10"/></svg>Patagonia · Argentina</header>
+<h1>Valle Encantado</h1>
+<p>Río Limay &nbsp; / &nbsp; Shared 3D terrain map</p>
+<label for="pwd">Map password</label>
+<input id="pwd" type="password" autocomplete="current-password" maxlength="128" required>
+<button id="enter" type="submit">Open map</button>
+<p id="alert" role="alert"></p><a id="alt" hidden>Open the secure map directly</a>
+<p class="small">Anyone with the password can see and edit the shared GPS pins.</p>
+<noscript>Enable JavaScript to view the terrain.</noscript>
+</form></main>
+<script>
+(()=>{
+'use strict';
+const SITE='https://ve-shared.delightfulriver64.chatgpt.site';
+const el=id=>document.getElementById(id);
+const local=['127.0.0.1','localhost'].includes(location.hostname);
+const host=local?location.origin:SITE;
+function art(){
+ const g=el('lines');if(!g)return;
+ const d=Math.min(devicePixelRatio||1,2),w=g.clientWidth,h=g.clientHeight;
+ g.width=w*d;g.height=h*d;let c=g.getContext('2d');c.scale(d,d);
+ for(const [x,y,angle] of [[-.05,.08,.3],[1.05,.88,-.5],[.78,-.47,.15],[.24,1.45,-.65]]){
+  c.save();c.translate(x*w,y*h);c.rotate(angle);
+  for(let j=1;j<58;j++){
+   c.beginPath();c.lineWidth=j%5?0.75:1.35;c.strokeStyle=j%5?'#afd9c12a':'#afd9c14a';
+   for(let i=0;i<=320;i++){
+    const a=i*Math.PI/160,r=(.05+.011*j)*Math.max(w,h)*(.78+.14*Math.cos(a*3+j*.02)+.045*Math.sin(a*7)+.018*Math.sin(13*a-j*.05));
+    c.lineTo(Math.cos(a)*r,Math.sin(a)*r*.82)
+   }c.closePath();c.stroke()
+  }c.restore()
+ }
+}
+art();window.addEventListener('resize',art);
+let token='',opening=false;
+async function api(route,params={}){
+ const res=await fetch(host+'/api/'+route,{method:'POST',mode:'cors',credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({...params,token})});
+ if(!res.ok){let m=await res.json().catch(()=>({}));let e=new Error(m.error||'Connection unavailable. Try again.');e.status=res.status;throw e}
+ return route==='asset'?res:res.json()
+}
+el('alt').href=SITE+'/';
+el('login').addEventListener('submit',async e=>{
+ e.preventDefault();if(opening)return;opening=true;
+ const enter=el('enter'),pw=el('pwd'),msg=el('alert');
+ enter.disabled=true;enter.textContent='Opening…';msg.textContent='';
+ try{
+  token=(await api('unlock',{password:pw.value})).token;pw.value='';
+  const html=await (await api('asset',{file:'map.html'})).text();
+  if(!html.includes('id="board"'))throw new Error('Map not available.');
+  window.veShared=Object.freeze({api,lock:async()=>{try{await api('lock')}finally{token='';location.reload()}}});
+  window.removeEventListener('resize',art);
+  document.open();document.write(html);document.close()
+ }catch(err){
+  msg.textContent=err.status?err.message:'Could not reach the map. Check your connection and try again.';
+  if(!err.status&&location.origin!==SITE)el('alt').hidden=false;
+  enter.disabled=false;enter.textContent='Open map';opening=false;pw.focus();pw.select()
+ }
+})
+})();
+</script></body></html>
