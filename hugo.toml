@@ -1,5 +1,5 @@
 baseURL = "https://gudfinnur.com/"
-languageCode = "en-us"
+locale = "en-us"
 title = "Gudfinnur Sveinsson"
 theme = "guffi"
 enableRobotsTXT = true
